@@ -81,6 +81,12 @@ export function nextSteps(m) {
   const i = p.indexOf(m.status);
   const next = i >= 0 && i < p.length - 1 ? [p[i + 1]] : [];
   next.push(...(EXTRA[m.status] || []));
+  if (m.type !== 'ordinance') {
+    if (m.status === 'calendared') next.push('first_reading');
+    if (m.status === 'first_reading') next.push('in_committee', 'adopted');
+    if (m.status === 'in_committee') next.push('committee_report', 'adopted');
+    if (m.status === 'committee_report') next.push('adopted');
+  }
   if (!['draft', 'returned'].includes(m.status)) next.push('deferred', 'withdrawn');
   return [...new Set(next)];
 }
@@ -102,7 +108,8 @@ export function blockers(m, docs, to, c = {}) {
   if (to === 'third_reading' && !c.readings?.length) out.push('Record the second reading first.');
   if (['approved', 'adopted', 'disapproved'].includes(to) && !c.votes?.length) out.push('Record the votes first.');
   if (to === 'calendared' && !docs.length) out.push('Attach the required documents first.');
-  if (to === 'committee_report' && !docs.some((d) => d.doc_type === 'committee_report')) out.push('Attach the committee report document.');
+  const hasCommitteeReport = docs.some((d) => d.doc_type === 'committee_report') || (c.referrals || []).some((r) => !!r.report_document);
+  if (to === 'committee_report' && !hasCommitteeReport) out.push('Attach the committee report document.');
   if (to === 'signed' && !docs.some((d) => d.doc_type === 'signed_copy')) out.push('Upload the signed copy.');
   return out;
 }

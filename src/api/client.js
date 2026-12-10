@@ -68,16 +68,43 @@ export const api = {
   notifications: () => http('GET', '/notifications', { params: { sort: '-timestamp', limit: 20 } }),
   notify: (body) => http('POST', '/notifications', { body }),
   markRead: (id) => http('PATCH', `/notifications/${id}`, { body: { status: 'archived' } }),
+  logHistory: async ({ measure, status, action, remarks, user }) => {
+    if (!measure) return null;
+    let st = status;
+    if (!st) {
+      const m = (await http('GET', `/items/lt_measures/${measure}`, { params: { fields: 'status' } }).catch(() => ({ data: null }))).data;
+      st = m?.status || 'draft';
+    }
+    return http('POST', '/items/lt_measure_history', {
+      body: {
+        measure,
+        from_status: st,
+        to_status: st,
+        action_label: action || st,
+        remarks: remarks || null,
+        acted_by: user?.id || null,
+        acted_at: new Date().toISOString(),
+      },
+    }).catch(() => null);
+  },
   // ---- client-side workflow (no custom Directus endpoints). Permissions must be enforced by Directus policies.
-  createMeasure: async (b) => {
+  createMeasure: async (b, user) => {
     const year = new Date().getFullYear();
     const row = (await http('GET', '/items/lt_numbering', { params: { filter: { type: { _eq: b.type }, year: { _eq: year } }, limit: 1 } })).data[0];
     const n = (row?.last_no || 0) + 1;
     if (row) await http('PATCH', `/items/lt_numbering/${row.id}`, { body: { last_no: n } });
     else await http('POST', '/items/lt_numbering', { body: { type: b.type, year, last_no: n } });
-    return http('POST', '/items/lt_measures', {
+    const created = await http('POST', '/items/lt_measures', {
       body: { ...b, status: 'draft', reference_no: `${PREFIX[b.type] || 'PRO'}-${year}-${String(n).padStart(4, '0')}` },
     });
+    await api.logHistory({
+      measure: created.data?.id,
+      status: 'draft',
+      action: 'Measure created',
+      remarks: `Draft ${b.type || 'measure'} created (${created.data?.reference_no || ''})`.trim(),
+      user,
+    });
+    return created;
   },
   advanceMeasure: async ({ m, to, remarks, user, logMovement = true, spFields }) => {
     if (!nextSteps(m).includes(to)) throw new Error('Invalid status transition.');

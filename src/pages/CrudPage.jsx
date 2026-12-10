@@ -101,7 +101,7 @@ const Field = memo(function Field({ f, value, onChange, options }) {
 
 function RecordForm({ fields, options, row, defaults, save, onClose }) {
   const shown = fields.filter((f) => f.form !== false);
-  const [v, setV] = useState(() => Object.fromEntries(shown.map((f) => [f.key, row ? norm(f, row[f.key]) : f.default ?? ''])));
+  const [v, setV] = useState(() => Object.fromEntries(shown.map((f) => [f.key, row ? norm(f, row[f.key]) : defaults?.[f.key] ?? f.default ?? ''])));
   const onChange = useCallback((k, val) => setV((s) => ({ ...s, [k]: val })), []);
   const submit = (e) => {
     e.preventDefault();
@@ -116,7 +116,7 @@ function RecordForm({ fields, options, row, defaults, save, onClose }) {
       }
       body[f.key] = x;
     });
-    save.mutate({ id: row?.id, old: row, body: row ? body : { ...body, ...defaults } });
+    save.mutate({ id: row?.id, old: row, body: row ? body : { ...defaults, ...body } });
   };
   return (
     <form className="form-grid" onSubmit={submit}>
@@ -136,7 +136,9 @@ export default function CrudPage({ cfg, parent }) {
   const qc = useQueryClient();
   const can = (a) => !cfg.readOnly && !!cfg.roles[a]?.includes(role);
   const ov = parent && 'canEdit' in parent ? !!parent.canEdit && !cfg.readOnly : null;
-  const [canC, canU, canD] = ov !== null ? [ov, ov, ov] : [can('create'), can('update'), can('delete')];
+  const canC = parent && 'canCreate' in parent ? !!parent.canCreate && !cfg.readOnly : (ov ?? can('create'));
+  const canU = parent && 'canUpdate' in parent ? !!parent.canUpdate && !cfg.readOnly : (ov ?? can('update'));
+  const canD = parent && 'canDelete' in parent ? !!parent.canDelete && !cfg.readOnly : (ov ?? can('delete'));
   const fields = useMemo(() => cfg.fields.filter((f) => f.key !== parent?.key && !parent?.hide?.includes(f.key)), [cfg, parent]);
   const scope = useMemo(() => {
     const s = { ...cfg.scope?.(user, role), ...(parent && { [parent.key]: { _eq: parent.id } }) };
@@ -201,7 +203,7 @@ export default function CrudPage({ cfg, parent }) {
   const [view, setView] = useState(null);
 
   const done = () => {
-    ['crud', 'crud-enrich', 'insight', 'documents', 'measures', 'dash', 'rel-all', 'rel-count', 'rel-search', 'rel-labels'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    ['crud', 'crud-enrich', 'insight', 'documents', 'measures', 'measure', 'history', 'live', 'dash', 'rel-all', 'rel-count', 'rel-search', 'rel-labels'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     setForm(null);
     setDel(null);
   };
@@ -218,16 +220,23 @@ export default function CrudPage({ cfg, parent }) {
         }
       }
       if (cfg.beforeSave) b = (await cfg.beforeSave(b, old, user)) ?? b;
-      return id ? api.update(cfg.collection, id, b) : api.create(cfg.collection, b);
+      const res = id ? await api.update(cfg.collection, id, b) : await api.create(cfg.collection, b);
+      if (cfg.afterSave) await cfg.afterSave(res?.data ?? b, { id, body: b, old, user });
+      return res;
     },
   });
 
   const markReceived = useMutation({
     onSuccess: done,
-    mutationFn: (r) => api.update(cfg.collection, r.id, {
-      date_received: new Date().toISOString().slice(0, 10),
-      received_by: r.received_by || [user.first_name, user.last_name].filter(Boolean).join(' ') || r.to_unit,
-    }),
+    mutationFn: async (r) => {
+      const patch = {
+        date_received: new Date().toISOString().slice(0, 10),
+        received_by: r.received_by || [user.first_name, user.last_name].filter(Boolean).join(' ') || r.to_unit,
+      };
+      const res = await api.update(cfg.collection, r.id, patch);
+      if (cfg.afterSave) await cfg.afterSave(res?.data ?? { ...r, ...patch }, { id: r.id, body: patch, old: r, user });
+      return res;
+    },
   });
 
   const remove = useMutation({ mutationFn: (id) => api.remove(cfg.collection, id), onSuccess: done });

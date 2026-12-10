@@ -16,9 +16,9 @@ import CrudPage from './CrudPage';
 
 const TYPES = DOC.fields.find((f) => f.key === 'doc_type').options;
 const nice = (s) => String(s || '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
-const blank = { title: '', doc_type: 'committee_report', confidentiality: 'internal', document_date: '', session: '', committee: '', physical_location: '', file: null };
+const blank = { title: '', doc_type: 'committee_report', confidentiality: 'internal', document_date: '', measure: '', session: '', committee: '', physical_location: '', file: null };
 
-// Direct upload (committee reports, minutes, agendas…). Stored in lt_documents as internal; only measure attachments are public.
+// Direct upload (committee reports, minutes, agendas…). Stored in lt_documents as internal; measure attachments are forced public.
 function Upload({ open, onClose }) {
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -29,19 +29,22 @@ function Upload({ open, onClose }) {
       const b = {
         title: v.title,
         doc_type: v.doc_type,
-        confidentiality: v.confidentiality,
+        confidentiality: v.measure ? 'public' : v.confidentiality,
         status: 'final',
         document_date: v.document_date || null,
+        measure: v.measure || null,
         session: v.session || null,
         committee: v.committee || null,
         physical_location: v.physical_location || null,
       };
       Object.assign(b, await DOC.onFile(v.file));
       b.file = (await api.upload(v.file)).data.id;
-      return api.create('lt_documents', await DOC.beforeSave(b, null, user));
+      const saved = await api.create('lt_documents', await DOC.beforeSave(b, null, user));
+      await DOC.afterSave?.(saved?.data ?? b, { id: null, body: b, old: null, user });
+      return saved;
     },
     onSuccess: () => {
-      ['documents', 'crud'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ['documents', 'crud', 'history', 'measure'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       setV(blank);
       onClose();
     },
@@ -66,10 +69,16 @@ function Upload({ open, onClose }) {
         </label>
         <label>
           Access level
-          <select value={v.confidentiality} onChange={set('confidentiality')}>
+          <select value={v.measure ? 'public' : v.confidentiality} disabled={!!v.measure} onChange={set('confidentiality')}>
+            {v.measure && <option value="public">Public (measure attachment)</option>}
             <option value="internal">Internal</option>
             <option value="restricted">Restricted</option>
           </select>
+        </label>
+        <label className="span2">
+          Linked measure (optional)
+          <RelSelect collection="lt_measures" labelField="reference_no" sub="title" value={v.measure} onChange={(x) => setV({ ...v, measure: x })} />
+          <span className="field-hint">Link a measure so committee reports or signed copies unlock workflow steps and appear on the measure timeline.</span>
         </label>
         <label>
           Session (optional)

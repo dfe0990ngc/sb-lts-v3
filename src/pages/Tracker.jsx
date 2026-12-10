@@ -135,7 +135,8 @@ function NewProposal({ open, onClose }) {
       if (f.file) {
         const b = { title: `Draft: ${f.title}`, doc_type: 'draft', measure: res.data.id, status: 'draft', ...(await DOC.onFile(f.file)) };
         b.file = (await api.upload(f.file)).data.id;
-        await api.create('lt_documents', await DOC.beforeSave(b, null, user));
+        const docRes = await api.create('lt_documents', await DOC.beforeSave(b, null, user));
+        await DOC.afterSave?.(docRes?.data ?? b, { id: null, body: b, old: null, user });
       }
       if (f.submitNow) {
         await advance.mutateAsync({ m: { ...res.data, author: { user: staff ? null : user.id } }, to: 'filed', user });

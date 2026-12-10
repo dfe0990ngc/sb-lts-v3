@@ -160,12 +160,24 @@ export default function LiveSession() {
         await api.create('lt_measure_readings', { measure: meas.id, reading_no: readingNo, session: id, result: RES[result], remarks: rem || null });
       }
 
+      const advanceStep = async (targetMeasure, to, stepRemarks) => {
+        if (!nextSteps(targetMeasure).includes(to)) return [targetMeasure, false];
+        await api.advanceMeasure({ m: targetMeasure, to, remarks: stepRemarks, user });
+        const refreshed = (await api.item('lt_measures', meas.id, { fields: '*,author.full_name,author.user' })).data;
+        return [refreshed || { ...targetMeasure, status: to }, true];
+      };
+
       let curM = meas;
-      if (item.section === 'first_reading' && (result === 'referred' || result === 'noted')) {
-        if (nextSteps(curM).includes('first_reading')) {
-          await api.advanceMeasure({ m: curM, to: 'first_reading', remarks: `Session ${ses.session_no} — First Reading`, user });
-          curM = (await api.item('lt_measures', meas.id, { fields: '*,author.full_name,author.user' })).data;
+      let transitioned = false;
+
+      if (['deferred', 'withdrawn'].includes(result)) {
+        [curM, transitioned] = await advanceStep(curM, result, rem || `Marked ${nice(result)} in Session ${ses.session_no}`);
+        if (transitioned) msg = `${curM.reference_no} marked ${nice(result)}.`;
+      } else if (item.section === 'first_reading' && (result === 'referred' || result === 'noted')) {
+        if (curM.status === 'under_review') {
+          [curM] = await advanceStep(curM, 'calendared', `Calendared in Session ${ses.session_no}`);
         }
+        [curM, transitioned] = await advanceStep(curM, 'first_reading', rem || `Session ${ses.session_no} — First Reading`);
         if (result === 'referred') {
           setRefer({ m: curM, item });
           msg = `${curM.reference_no} passed First Reading. Select committee for referral.`;
@@ -173,34 +185,40 @@ export default function LiveSession() {
           msg = `${curM.reference_no} updated to First Reading.`;
         }
       } else if (item.section === 'committee_reports' && result === 'approved') {
-        if (nextSteps(curM).includes('committee_report')) {
-          await api.advanceMeasure({ m: curM, to: 'committee_report', remarks: `Committee report adopted in Session ${ses.session_no}`, user });
-          msg = `${curM.reference_no} committee report adopted.`;
-        }
+        [curM, transitioned] = await advanceStep(curM, 'committee_report', rem || `Committee report adopted in Session ${ses.session_no}`);
+        if (transitioned) msg = `${curM.reference_no} committee report adopted.`;
       } else if (item.section === 'second_reading' && result === 'approved') {
-        if (nextSteps(curM).includes('second_reading')) {
-          await api.advanceMeasure({ m: curM, to: 'second_reading', remarks: `Passed on 2nd Reading in Session ${ses.session_no}`, user });
-          msg = `${curM.reference_no} passed Second Reading.`;
+        if (curM.status === 'in_committee') {
+          [curM] = await advanceStep(curM, 'committee_report', `Committee report taken up in Session ${ses.session_no}`);
         }
+        [curM, transitioned] = await advanceStep(curM, 'second_reading', rem || `Passed on 2nd Reading in Session ${ses.session_no}`);
+        if (transitioned) msg = `${curM.reference_no} passed Second Reading.`;
       } else if (item.section === 'third_reading' && result === 'approved') {
-        if (curM.status === 'second_reading' && nextSteps(curM).includes('third_reading')) {
-          await api.advanceMeasure({ m: curM, to: 'third_reading', remarks: `Taken up on 3rd Reading in Session ${ses.session_no}`, user });
-          curM = (await api.item('lt_measures', meas.id, { fields: '*,author.full_name,author.user' })).data;
+        if (curM.status === 'committee_report') {
+          [curM] = await advanceStep(curM, 'second_reading', `Passed 2nd Reading in Session ${ses.session_no}`);
+        }
+        if (curM.status === 'second_reading') {
+          [curM] = await advanceStep(curM, 'third_reading', `Taken up on 3rd Reading in Session ${ses.session_no}`);
         }
         const finalTarget = curM.type === 'resolution' ? 'adopted' : 'approved';
-        if (nextSteps(curM).includes(finalTarget)) {
-          await api.advanceMeasure({ m: curM, to: finalTarget, remarks: `Approved on 3rd & Final Reading in Session ${ses.session_no}`, user });
-          msg = `${curM.reference_no} approved on Third & Final Reading!`;
-        }
+        [curM, transitioned] = await advanceStep(curM, finalTarget, rem || `Approved on 3rd & Final Reading in Session ${ses.session_no}`);
+        if (transitioned) msg = `${curM.reference_no} approved on Third & Final Reading!`;
       } else if (item.section === 'third_reading' && result === 'disapproved') {
-        if (curM.status === 'second_reading' && nextSteps(curM).includes('third_reading')) {
-          await api.advanceMeasure({ m: curM, to: 'third_reading', remarks: `Taken up on 3rd Reading in Session ${ses.session_no}`, user });
-          curM = (await api.item('lt_measures', meas.id, { fields: '*,author.full_name,author.user' })).data;
+        if (curM.status === 'second_reading') {
+          [curM] = await advanceStep(curM, 'third_reading', `Taken up on 3rd Reading in Session ${ses.session_no}`);
         }
-        if (nextSteps(curM).includes('disapproved')) {
-          await api.advanceMeasure({ m: curM, to: 'disapproved', remarks: rem || `Disapproved in Session ${ses.session_no}`, user });
-          msg = `${curM.reference_no} marked Disapproved.`;
-        }
+        [curM, transitioned] = await advanceStep(curM, 'disapproved', rem || `Disapproved in Session ${ses.session_no}`);
+        if (transitioned) msg = `${curM.reference_no} marked Disapproved.`;
+      }
+
+      if (!transitioned) {
+        await api.logHistory({
+          measure: curM.id,
+          status: curM.status,
+          action: `Session ${ses.session_no} · ${sc.label} (${nice(result)})`,
+          remarks: rem || null,
+          user,
+        });
       }
     }
 

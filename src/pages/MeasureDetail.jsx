@@ -1,13 +1,18 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, CircleAlert, Clock3, Landmark, Star } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, ArrowRight, Check, CircleAlert, Clock3, FileUp, Landmark, Star } from 'lucide-react';
+import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { useAdvance, useChecks, useDeleteMeasure, useDocuments, useHistory, useMeasure, useUpdateMeasure, useWatch } from '../api/hooks';
 import { Card, Dialog, ErrorMsg, Loading, MemberAvatar, StatusBadge, fmt } from '../components/ui';
 import CrudPage from './CrudPage';
 import VotesPanel from '../components/VotesPanel';
-import { PARTS } from '../lib/resources';
-import { HINT, MOVEMENT_TARGET, PATH, STATUS, blockers, canAdvance, isFinal, isStaff, needsRemarks, nextSteps } from '../lib/workflow';
+import { DOC, PARTS } from '../lib/resources';
+import { HINT, MOVEMENT_TARGET, PATH, STATUS, blockers, canAdvance, isFinal, isMember, isStaff, needsRemarks, nextSteps } from '../lib/workflow';
+
+const fmtAt = (d) => (d ? new Date(d).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const rid = (x) => x?.id ?? x;
 
 const Steps = memo(function Steps({ type, status }) {
   const path = PATH[type] || PATH.resolution;
@@ -27,13 +32,18 @@ const Steps = memo(function Steps({ type, status }) {
 const Timeline = memo(function Timeline({ rows }) {
   return rows.length ? (
     <ol className="timeline">
-      {[...rows].reverse().map((h) => (
-        <li key={h.id}>
-          <StatusBadge code={h.to_status} />{' '}
-          <span className="muted small">{fmt(h.acted_at)} · {[h.acted_by?.first_name, h.acted_by?.last_name].filter(Boolean).join(' ')}</span>
-          {h.remarks && <p className="small">{h.remarks}</p>}
-        </li>
-      ))}
+      {[...rows].reverse().map((h) => {
+        const showLabel = h.action_label && h.action_label !== h.to_status;
+        const actor = [h.acted_by?.first_name, h.acted_by?.last_name].filter(Boolean).join(' ');
+        return (
+          <li key={h.id}>
+            <StatusBadge code={h.to_status} />
+            {showLabel && <strong style={{ marginLeft: 7, fontSize: 12.5 }}>{h.action_label}</strong>}{' '}
+            <span className="muted small">{fmtAt(h.acted_at)}{actor ? ` · ${actor}` : ''}</span>
+            {h.remarks && <p className="small" style={{ margin: '4px 0 0' }}>{h.remarks}</p>}
+          </li>
+        );
+      })}
     </ol>
   ) : <p className="muted">No activity yet.</p>;
 });
@@ -42,6 +52,7 @@ export default function MeasureDetail() {
   const { id } = useParams();
   const { user, role } = useAuth();
   const nav = useNavigate();
+  const qc = useQueryClient();
   const { data: m, isLoading, error } = useMeasure(id);
   const { data: history = [] } = useHistory(id);
   const { data: docs = [] } = useDocuments({ measure: id });
@@ -58,10 +69,42 @@ export default function MeasureDetail() {
   const [edit, setEdit] = useState(null);
   const [spDlg, setSpDlg] = useState(null);
   const [askDel, setAskDel] = useState(false);
+  const [attachDlg, setAttachDlg] = useState(null);
 
   const allowed = useMemo(() => (m ? nextSteps(m).filter((s) => canAdvance(role, user.id, m, s)) : []), [m, role, user.id]);
   const block = useMemo(() => (target ? blockers(m, docs, target, checks) : []), [m, docs, target, checks]);
   const close = useCallback(() => { setTarget(null); setRemarks(''); setLogMove(true); }, []);
+
+  const quickAttach = useMutation({
+    mutationFn: async (form) => {
+      const b = {
+        title: form.title,
+        doc_type: form.doc_type,
+        confidentiality: 'public',
+        status: 'final',
+        document_date: form.document_date || new Date().toISOString().slice(0, 10),
+        measure: id,
+        ...(await DOC.onFile(form.file)),
+      };
+      b.file = (await api.upload(form.file)).data.id;
+      const saved = await api.create('lt_documents', await DOC.beforeSave(b, null, user));
+      await DOC.afterSave?.(saved?.data ?? b, { id: null, body: b, old: null, user });
+      if (form.referralId && saved?.data?.id) {
+        const refPatch = {
+          report_document: saved.data.id,
+          date_reported: new Date().toISOString().slice(0, 10),
+          status: 'reported',
+          ...(form.recommendation ? { recommendation: form.recommendation } : {}),
+        };
+        await api.update('lt_referrals', form.referralId, refPatch);
+      }
+      return saved;
+    },
+    onSuccess: () => {
+      ['documents', 'crud', 'history', 'measure', 'measures'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      setAttachDlg(null);
+    },
+  });
 
   if (isLoading) return <Loading />;
   if (error) return <ErrorMsg error={error} />;
@@ -77,6 +120,63 @@ export default function MeasureDetail() {
   const idx = path.indexOf(m.status);
   const pct = isFinal(m.status) ? 100 : Math.max(6, (Math.max(idx, 0) / (path.length - 1)) * 100);
   const canEdit = staff || (m.author?.user === user.id && ['draft', 'returned'].includes(m.status));
+  const canAttachDoc = staff || role === 'committee_chair' || (isMember(role) && m.author?.user === user.id && ['draft', 'returned'].includes(m.status));
+
+  const openQuickAttach = (docType) => {
+    const openRef = (checks.referrals || []).find((r) => !r.report_document && ['open', 'overdue'].includes(r.status)) || (checks.referrals || [])[0];
+    const labels = {
+      committee_report: `Committee Report — ${m.reference_no}`,
+      signed_copy: `Signed Copy — ${m.reference_no}`,
+      draft: `Draft — ${m.reference_no}`,
+    };
+    setAttachDlg({
+      doc_type: docType,
+      title: labels[docType] || `${m.reference_no} Attachment`,
+      document_date: new Date().toISOString().slice(0, 10),
+      referralId: docType === 'committee_report' ? (openRef?.id || '') : '',
+      recommendation: 'favorable',
+      file: null,
+    });
+  };
+
+  const renderBlockerFix = (msg) => {
+    if (msg.includes('committee report document') && canAttachDoc) {
+      return (
+        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => openQuickAttach('committee_report')}>
+          <FileUp size={14} /> Attach committee report PDF
+        </button>
+      );
+    }
+    if (msg.includes('signed copy') && canAttachDoc) {
+      return (
+        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => openQuickAttach('signed_copy')}>
+          <FileUp size={14} /> Upload signed copy PDF
+        </button>
+      );
+    }
+    if (msg.includes('required documents') && canAttachDoc) {
+      return (
+        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => openQuickAttach('draft')}>
+          <FileUp size={14} /> Attach measure PDF
+        </button>
+      );
+    }
+    if (msg.includes('committee referral') && staff) {
+      return (
+        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => setTab('committee')}>
+          Create referral
+        </button>
+      );
+    }
+    if ((msg.includes('second reading') || msg.includes('votes')) && staff) {
+      return (
+        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => setTab('votes')}>
+          Go to readings &amp; votes
+        </button>
+      );
+    }
+    return null;
+  };
 
   const confirm = (e) => {
     e.preventDefault();
@@ -91,7 +191,7 @@ export default function MeasureDetail() {
       date_sp_reviewed: edit.date_sp_reviewed || null,
     }, { onSuccess: () => setEdit(null) });
   };
-  const saveSp = (e) => {
+  const saveSp = async (e) => {
     e.preventDefault();
     const today = new Date().toISOString().slice(0, 10);
     const spPatch = {
@@ -102,7 +202,16 @@ export default function MeasureDetail() {
     if (spDlg.next_status) {
       advance.mutate({ m, to: spDlg.next_status, remarks: spDlg.sp_action || spDlg.sp_resolution_no || 'SP review completed', user, logMovement: true, spFields: spPatch }, { onSuccess: () => setSpDlg(null) });
     } else {
-      update.mutate(spPatch, { onSuccess: () => setSpDlg(null) });
+      await update.mutateAsync(spPatch);
+      await api.logHistory({
+        measure: id,
+        status: m.status,
+        action: 'SP review updated',
+        remarks: [spPatch.sp_resolution_no, spPatch.sp_action].filter(Boolean).join(' — ') || 'SP review notes recorded',
+        user,
+      });
+      qc.invalidateQueries({ queryKey: ['history', id] });
+      setSpDlg(null);
     }
   };
 
@@ -216,7 +325,7 @@ export default function MeasureDetail() {
               </Card>
             )}
 
-            <Card title="Where this stands" subtitle="Every status change is recorded in the timeline">
+            <Card title="Where this stands" subtitle="Every status change and legislative action is recorded in the timeline">
               <Steps type={m.type} status={m.status} />
               {idx < 0 && (
                 <p className="workflow-note">
@@ -225,7 +334,11 @@ export default function MeasureDetail() {
                 </p>
               )}
               {fwdBlock.length > 0 ? fwdBlock.map((b) => (
-                <p key={b} className="workflow-note"><CircleAlert size={16} /><span><b>What is blocking the next step?</b> {b}</span></p>
+                <div key={b} className="workflow-note" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                  <CircleAlert size={16} />
+                  <span><b>What is blocking the next step?</b> {b}</span>
+                  {renderBlockerFix(b)}
+                </div>
               )) : !isFinal(m.status) && (
                 <p className="workflow-note ok"><Check size={16} /><span>Nothing is blocking the next step.</span></p>
               )}
@@ -238,9 +351,16 @@ export default function MeasureDetail() {
               <h3>{isFinal(m.status) ? 'Workflow complete' : info?.next}</h3>
               {!isFinal(m.status) && <p className="muted small">Handled by {info?.who}</p>}
               {canFwd && (
-                <button className="btn full" disabled={fwdBlock.length > 0} onClick={() => setTarget(forward)}>
-                  {forward === 'filed' && m.status === 'draft' ? 'Submit to Secretariat' : `Advance to ${STATUS[forward][0]}`} <ArrowRight size={15} />
-                </button>
+                <>
+                  {fwdBlock[0] && (
+                    <div className="row" style={{ marginTop: 10, marginBottom: 8 }}>
+                      {renderBlockerFix(fwdBlock[0])}
+                    </div>
+                  )}
+                  <button className="btn full" disabled={fwdBlock.length > 0} onClick={() => setTarget(forward)}>
+                    {forward === 'filed' && m.status === 'draft' ? 'Submit to Secretariat' : `Advance to ${STATUS[forward][0]}`} <ArrowRight size={15} />
+                  </button>
+                </>
               )}
               {!canFwd && !isFinal(m.status) && (
                 <p className="workflow-note ok">
@@ -253,17 +373,31 @@ export default function MeasureDetail() {
               )}
             </Card>
             <Card title="Recent activity" actions={<button className="link" onClick={() => setTab('timeline')}>View all</button>}>
-              <Timeline rows={history.slice(-4)} />
+              <Timeline rows={history.slice(-5)} />
             </Card>
           </div>
         </div>
       )}
 
-      {tab === 'timeline' && <Card title="Measure timeline" subtitle="An append-only history of every recorded action"><Timeline rows={history} /></Card>}
+      {tab === 'timeline' && <Card title="Measure timeline" subtitle="An append-only history of every recorded legislative action"><Timeline rows={history} /></Card>}
       {tab === 'documents' && (
         <>
           <p className="muted small">All attachments live in the Documents library and are public when attached to a measure.</p>
-          <CrudPage cfg={PARTS.documents} parent={{ ...P, canEdit, hide: ['confidentiality'], defaults: { confidentiality: 'public' } }} />
+          <CrudPage
+            cfg={PARTS.documents}
+            parent={{
+              ...P,
+              canCreate: canAttachDoc,
+              canUpdate: staff,
+              canDelete: staff,
+              hide: ['confidentiality'],
+              defaults: {
+                confidentiality: 'public',
+                ...(m.status === 'in_committee' ? { doc_type: 'committee_report' } : {}),
+                ...(m.status === 'transmitted' ? { doc_type: 'signed_copy' } : {}),
+              },
+            }}
+          />
         </>
       )}
       {tab === 'movements' && (
@@ -276,6 +410,73 @@ export default function MeasureDetail() {
       {tab === 'votes' && <><CrudPage cfg={PARTS.readings} parent={P} /><VotesPanel measureId={id} canRecord={staff} /></>}
       {tab === 'related' && <CrudPage cfg={PARTS.relations} parent={P} />}
       {tab === 'comments' && <CrudPage cfg={PARTS.comments} parent={P} />}
+
+      <Dialog
+        open={!!attachDlg}
+        onClose={() => setAttachDlg(null)}
+        title={attachDlg?.doc_type === 'committee_report' ? 'Attach Committee Report PDF' : attachDlg?.doc_type === 'signed_copy' ? 'Upload Signed Copy PDF' : 'Attach Measure PDF'}
+        subtitle={`${m.reference_no} — ${m.title}`}
+      >
+        {attachDlg && (
+          <form className="form-grid" onSubmit={(e) => { e.preventDefault(); quickAttach.mutate(attachDlg); }}>
+            <label className="span2">
+              Document title *
+              <input required value={attachDlg.title} onChange={(e) => setAttachDlg({ ...attachDlg, title: e.target.value })} />
+            </label>
+            <label>
+              Document type
+              <select value={attachDlg.doc_type} onChange={(e) => setAttachDlg({ ...attachDlg, doc_type: e.target.value })}>
+                <option value="committee_report">Committee report</option>
+                <option value="draft">Draft</option>
+                <option value="signed_copy">Signed copy</option>
+                <option value="sp_review_action">SP review action</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+            <label>
+              Document date
+              <input type="date" value={attachDlg.document_date} onChange={(e) => setAttachDlg({ ...attachDlg, document_date: e.target.value })} />
+            </label>
+            {attachDlg.doc_type === 'committee_report' && (checks.referrals || []).length > 0 && (
+              <>
+                <label>
+                  Link to committee referral
+                  <select value={attachDlg.referralId} onChange={(e) => setAttachDlg({ ...attachDlg, referralId: e.target.value })}>
+                    <option value="">Measure attachment only</option>
+                    {(checks.referrals || []).map((r) => (
+                      <option key={rid(r)} value={r.id}>Referral ({fmt(r.date_referred)} · {r.status})</option>
+                    ))}
+                  </select>
+                </label>
+                {attachDlg.referralId && (
+                  <label>
+                    Committee recommendation
+                    <select value={attachDlg.recommendation} onChange={(e) => setAttachDlg({ ...attachDlg, recommendation: e.target.value })}>
+                      <option value="favorable">Favorable</option>
+                      <option value="with_amendments">With amendments</option>
+                      <option value="unfavorable">Unfavorable</option>
+                      <option value="deferred">Deferred</option>
+                      <option value="pending">Pending</option>
+                    </select>
+                  </label>
+                )}
+              </>
+            )}
+            <label className="span2">
+              PDF file *
+              <input type="file" accept="application/pdf" required onChange={(e) => setAttachDlg({ ...attachDlg, file: e.target.files[0] || null })} />
+              <span className="field-hint">{attachDlg.file ? `Selected: ${attachDlg.file.name}` : 'Automatically attaches to this measure, logs to timeline, and unblocks the next step.'}</span>
+            </label>
+            <ErrorMsg error={quickAttach.error} />
+            <div className="dlg-foot">
+              <button type="button" className="btn ghost" onClick={() => setAttachDlg(null)}>Cancel</button>
+              <button className="btn" disabled={quickAttach.isPending || !attachDlg.file}>
+                {quickAttach.isPending ? 'Uploading…' : 'Attach & save'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Dialog>
 
       <Dialog
         open={!!target}

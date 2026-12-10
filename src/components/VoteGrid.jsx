@@ -1,9 +1,11 @@
 import { memo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { useAuth } from '../auth/AuthContext';
 import { ErrorMsg, Loading, MemberAvatar } from './ui';
 
 const OPTS = [['yea', 'Yea'], ['nay', 'Nay'], ['abstain', 'Abstain'], ['absent', 'Absent']];
+const ORD = ['', '1st', '2nd', '3rd'];
 const rid = (x) => x?.id ?? x;
 // Simple majority of votes cast (abstentions and absences are not counted). Adjust here if your rules differ.
 export const tallyOf = (votes) => {
@@ -25,18 +27,35 @@ export const Tally = memo(function Tally({ t }) {
 // One-tap vote sheet for a measure in a session reading. Saves each tap (upsert on measure+session+reading+member).
 export default memo(function VoteGrid({ measureId, sessionId, readingNo, canEdit }) {
   const qc = useQueryClient();
+  const { user } = useAuth();
   const members = useQuery({ queryKey: ['live', 'members'], queryFn: () => api.items('lt_members', { filter: { status: { _eq: 'active' } }, limit: -1 }), select: (r) => r.data });
   const att = useQuery({ queryKey: ['live', sessionId, 'att'], queryFn: () => api.items('lt_attendance', { filter: { session: { _eq: sessionId } }, limit: -1 }), select: (r) => r.data });
   const votes = useQuery({ queryKey: ['votes', measureId, sessionId, readingNo], queryFn: () => api.items('lt_votes', { filter: { measure: { _eq: measureId }, session: { _eq: sessionId }, reading_no: { _eq: readingNo } }, limit: -1 }), select: (r) => r.data });
-  const refresh = () => ['votes', 'crud', 'votes-all'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
-  const cast = useMutation({ onSuccess: refresh, mutationFn: ({ member, vote }) => {
-    const row = (votes.data || []).find((v) => rid(v.member) === member);
-    return row ? api.update('lt_votes', row.id, { vote }) : api.create('lt_votes', { measure: measureId, session: sessionId, reading_no: readingNo, member, vote });
-  } });
-  const bulk = useMutation({ onSuccess: refresh, mutationFn: async ({ vote, who }) => {
-    const have = new Set((votes.data || []).map((v) => rid(v.member)));
-    await Promise.all((members.data || []).filter((m) => !have.has(m.id) && who(m)).map((m) => api.create('lt_votes', { measure: measureId, session: sessionId, reading_no: readingNo, member: m.id, vote })));
-  } });
+  const refresh = () => ['votes', 'crud', 'votes-all', 'history'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  const ensureVoteHistory = async () => {
+    const label = `${ORD[readingNo] || `${readingNo}th`} Reading votes recorded`;
+    const existing = (await api.items('lt_measure_history', { filter: { measure: { _eq: measureId }, action_label: { _eq: label } }, limit: 1 }).catch(() => ({ data: [] }))).data;
+    if (!existing.length) {
+      await api.logHistory({ measure: measureId, action: label, remarks: 'Roll-call voting sheet recorded', user });
+    }
+  };
+  const cast = useMutation({
+    onSuccess: refresh,
+    mutationFn: async ({ member, vote }) => {
+      const row = (votes.data || []).find((v) => rid(v.member) === member);
+      const res = row ? await api.update('lt_votes', row.id, { vote }) : await api.create('lt_votes', { measure: measureId, session: sessionId, reading_no: readingNo, member, vote });
+      await ensureVoteHistory();
+      return res;
+    },
+  });
+  const bulk = useMutation({
+    onSuccess: refresh,
+    mutationFn: async ({ vote, who }) => {
+      const have = new Set((votes.data || []).map((v) => rid(v.member)));
+      await Promise.all((members.data || []).filter((m) => !have.has(m.id) && who(m)).map((m) => api.create('lt_votes', { measure: measureId, session: sessionId, reading_no: readingNo, member: m.id, vote })));
+      await ensureVoteHistory();
+    },
+  });
   if (members.isLoading || votes.isLoading) return <Loading />;
   const attOf = new Map((att.data || []).map((a) => [rid(a.member), a.status])); const absentAtt = (m) => ['absent', 'excused'].includes(attOf.get(m.id));
   const byMember = new Map((votes.data || []).map((v) => [rid(v.member), v.vote]));

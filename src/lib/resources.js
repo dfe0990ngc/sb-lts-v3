@@ -1,6 +1,7 @@
 import { api } from '../api/client';
 import { pdfText } from './pdfText';
 import { SECTIONS } from './agendaSections';
+import { nextSteps } from './workflow';
 import * as C from '../components/cards';
 // Add a feature = add an entry here. Routes, nav and CRUD screens are generated from it.
 const S = ['administrator', 'secretariat'];
@@ -54,6 +55,24 @@ export const DOC = {
     }
     return { ...b, is_current: true };
   },
+  afterSave: async (saved, { id, body, old, user }) => {
+    const mid = saved?.measure?.id ?? saved?.measure ?? body?.measure ?? old?.measure?.id ?? old?.measure;
+    if (!mid) return;
+    const docType = saved?.doc_type ?? body?.doc_type ?? old?.doc_type;
+    const title = saved?.title ?? body?.title ?? old?.title ?? 'Document';
+    const prevFile = old?.file?.id ?? old?.file;
+    const nextFile = saved?.file?.id ?? saved?.file ?? body?.file;
+    const action = !id
+      ? (docType === 'committee_report' ? 'Committee report attached' : docType === 'signed_copy' ? 'Signed copy uploaded' : 'Document attached')
+      : (nextFile && nextFile !== prevFile ? 'New document version uploaded' : null);
+    if (!action) return;
+    await api.logHistory({
+      measure: mid,
+      action,
+      remarks: `${String(docType || 'document').replace(/_/g, ' ')}: ${title}`,
+      user,
+    });
+  },
   fields: [
     { key: 'title', label: 'Document title', required: true, full: true },
     sel('doc_type', 'Type', ['draft', 'committee_report', 'signed_copy', 'sp_review_action', 'minutes', 'agenda', 'other'], { required: true }),
@@ -76,6 +95,22 @@ const MOVEMENTS = {
   sort: '-date_out',
   searchFields: ['from_unit', 'to_unit', 'released_by', 'received_by', 'remarks', 'measure.reference_no', 'measure.title', 'document.title'],
   roles: internalCrud,
+  afterSave: async (saved, { id, body, old, user }) => {
+    const mid = saved?.measure?.id ?? saved?.measure ?? body?.measure ?? old?.measure?.id ?? old?.measure;
+    if (!mid) return;
+    const fromU = saved?.from_unit ?? body?.from_unit ?? old?.from_unit;
+    const toU = saved?.to_unit ?? body?.to_unit ?? old?.to_unit;
+    const recDate = saved?.date_received ?? body?.date_received;
+    const rem = saved?.remarks ?? body?.remarks;
+    const isRecv = !!id && !!recDate && !old?.date_received;
+    if (id && !isRecv) return;
+    await api.logHistory({
+      measure: mid,
+      action: isRecv ? 'Document received' : 'Document released',
+      remarks: `${fromU || 'Office'} → ${toU || 'Office'}${rem ? ` (${rem})` : ''}`,
+      user,
+    });
+  },
   fields: [
     rel('measure', 'Measure', 'lt_measures', 'reference_no'),
     rel('document', 'Document', 'lt_documents', 'title'),
@@ -251,6 +286,46 @@ export const PARTS = {
     title: 'Committee Referrals', collection: 'lt_referrals', sort: 'date_due',
     roles: { view: INT, create: S, update: [...S, 'committee_chair'], delete: S },
     transform: (rows) => rows.map((r) => (r.status === 'open' && r.date_due < new Date().toISOString().slice(0, 10) ? { ...r, status: 'overdue' } : r)),
+    afterSave: async (saved, { id, body, old, user }) => {
+      const mid = saved?.measure?.id ?? saved?.measure ?? body?.measure ?? old?.measure?.id ?? old?.measure;
+      if (!mid) return;
+      const reportDocId = saved?.report_document?.id ?? saved?.report_document ?? body?.report_document;
+      if (reportDocId) {
+        const doc = (await api.item('lt_documents', reportDocId, { fields: 'id,measure,doc_type' }).catch(() => ({ data: null }))).data;
+        if (doc && !(doc.measure?.id ?? doc.measure)) {
+          await api.update('lt_documents', reportDocId, { measure: mid, confidentiality: 'public' }).catch(() => {});
+        }
+      }
+      const m = (await api.item('lt_measures', mid, { fields: '*,author.full_name,author.user' }).catch(() => ({ data: null }))).data;
+      if (!m) return;
+      if (!id && nextSteps(m).includes('in_committee')) {
+        await api.advanceMeasure({
+          m,
+          to: 'in_committee',
+          remarks: body?.remarks || saved?.remarks || `Referred to committee (due ${body?.date_due || saved?.date_due || 'TBA'})`,
+          user,
+          logMovement: true,
+        }).catch(() => {});
+        return;
+      }
+      const rec = saved?.recommendation ?? body?.recommendation;
+      const st = saved?.status ?? body?.status;
+      const hadReport = !!(old?.report_document?.id ?? old?.report_document);
+      const action = !id
+        ? 'Committee referral created'
+        : reportDocId && !hadReport
+          ? 'Committee report linked'
+          : st === 'reported'
+            ? 'Committee report filed'
+            : 'Committee referral updated';
+      await api.logHistory({
+        measure: mid,
+        status: m.status,
+        action,
+        remarks: [st && `Status: ${st}`, rec && rec !== 'pending' && `Recommendation: ${rec.replace(/_/g, ' ')}`, saved?.remarks ?? body?.remarks].filter(Boolean).join(' · '),
+        user,
+      });
+    },
     fields: [
       rel('measure', 'Measure', 'lt_measures', 'reference_no', { required: true }),
       rel('committee', 'Committee', 'lt_committees', 'name', { required: true }),
@@ -258,7 +333,7 @@ export const PARTS = {
       { key: 'date_due', label: 'Due', type: 'date', required: true },
       { key: 'date_hearing', label: 'Hearing', type: 'date', list: false },
       { key: 'date_reported', label: 'Reported', type: 'date', list: false },
-      rel('report_document', 'Committee report (document)', 'lt_documents', 'title', { list: false, full: true }),
+      rel('report_document', 'Committee report (document)', 'lt_documents', 'title', { list: false, full: true, hint: 'Select an uploaded committee report PDF, or upload directly from the Measure Overview / Documents tab.' }),
       sel('recommendation', 'Recommendation', ['pending', 'favorable', 'unfavorable', 'with_amendments', 'deferred'], { default: 'pending' }),
       sel('status', 'Status', ['open', 'reported', 'overdue', 'closed'], { default: 'open' }),
       { key: 'remarks', label: 'Remarks', type: 'textarea', list: false, full: true },
@@ -266,6 +341,17 @@ export const PARTS = {
   },
   readings: {
     title: 'Readings', collection: 'lt_measure_readings', sort: 'reading_no', roles: staffCrud, beforeSave: bump('reading_no'),
+    afterSave: async (saved, { id, body, old, user }) => {
+      const mid = saved?.measure?.id ?? saved?.measure ?? body?.measure ?? old?.measure?.id ?? old?.measure;
+      if (!mid || id) return;
+      const ord = ['', '1st', '2nd', '3rd'][Number(saved?.reading_no ?? body?.reading_no)] || `${body?.reading_no || ''}th`;
+      await api.logHistory({
+        measure: mid,
+        action: `${ord} Reading (${saved?.result ?? body?.result ?? 'recorded'})`,
+        remarks: saved?.remarks ?? body?.remarks ?? null,
+        user,
+      });
+    },
     fields: [
       sel('reading_no', 'Reading', R3, { required: true }),
       rel('session', 'Session', 'lt_sessions', 'session_no', { required: true }),

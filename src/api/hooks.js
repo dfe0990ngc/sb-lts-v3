@@ -1,11 +1,12 @@
 import { useMutation, useQueries, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { api } from './client';
+import { useAuth } from '../auth/AuthContext';
 import { POLL_MS } from '../config';
 
 const pick = (r) => r.data;
 export const useMeasures = (filter) => useQuery({ queryKey: ['measures', filter ?? {}], queryFn: () => api.items('lt_measures', { fields: 'id,reference_no,title,type,status,priority,date_filed,target_date,date_approved,date_signed,date_sp_transmitted,sp_review_due,date_posted,date_effective,author.id,author.full_name,author.user,author.avatar', filter, sort: '-date_filed', limit: -1 }), select: pick, placeholderData: keepPreviousData });
 export const useMeasure = (id) => useQuery({ queryKey: ['measure', id], queryFn: () => api.item('lt_measures', id, { fields: '*,author.full_name,author.user,author.avatar' }), select: pick });
-export const useHistory = (id) => useQuery({ queryKey: ['history', id], queryFn: () => api.items('lt_measure_history', { fields: '*,acted_by.first_name,acted_by.last_name', filter: { measure: { _eq: id } }, sort: 'acted_at' }), select: pick });
+export const useHistory = (id) => useQuery({ queryKey: ['history', id], queryFn: () => api.items('lt_measure_history', { fields: '*,acted_by.first_name,acted_by.last_name', filter: { measure: { _eq: id } }, sort: 'acted_at', limit: -1 }), select: pick });
 export const useDocuments = ({ measure, search, limit = -1, filter } = {}) => useQuery({
   queryKey: ['documents', measure ?? null, search ?? '', limit, filter ?? null],
   queryFn: () => api.items('lt_documents', { fields: 'id,title,doc_type,confidentiality,status,version_no,document_date,file,measure,session,committee,physical_location', filter: { ...(measure && { measure: { _eq: measure } }), ...filter }, search: search || undefined, limit }),
@@ -21,7 +22,8 @@ export function useAdvance() {
 }
 export function useCreateMeasure() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (b) => api.createMeasure(b), onSuccess: () => qc.invalidateQueries({ queryKey: ['measures'] }) });
+  const { user } = useAuth();
+  return useMutation({ mutationFn: (b) => api.createMeasure(b, user), onSuccess: () => { qc.invalidateQueries({ queryKey: ['measures'] }); qc.invalidateQueries({ queryKey: ['history'] }); } });
 }
 export function useCreateUser() {
   const qc = useQueryClient();
@@ -34,7 +36,7 @@ export function useMarkRead() {
 export const useAsk = () => useMutation({ mutationFn: api.ask, select: pick });
 export function useUpdateMeasure(id) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (b) => api.update('lt_measures', id, b), onSuccess: () => { qc.invalidateQueries({ queryKey: ['measures'] }); qc.invalidateQueries({ queryKey: ['measure', id] }); } });
+  return useMutation({ mutationFn: (b) => api.update('lt_measures', id, b), onSuccess: () => { qc.invalidateQueries({ queryKey: ['measures'] }); qc.invalidateQueries({ queryKey: ['measure', id] }); qc.invalidateQueries({ queryKey: ['history', id] }); } });
 }
 export function useDeleteMeasure(id) {
   const qc = useQueryClient();

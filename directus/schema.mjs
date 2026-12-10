@@ -549,10 +549,23 @@ async function ensureRolesAndPolicies() {
   const chairRules = [
     ...memberRules,
     { collection: 'lt_referrals', action: 'update' },
+    { collection: 'lt_documents', action: 'update' },
+    {
+      collection: 'lt_measures',
+      action: 'update',
+      permissions: {
+        _or: [
+          { status: { _eq: 'in_committee' } },
+          { author: { user: { _eq: '$CURRENT_USER' } }, status: { _in: ['draft', 'returned'] } },
+        ],
+      },
+    },
   ];
 
   const poRules = [
     ...INT_VIEW_COLLECTIONS.filter((c) => c !== 'lt_documents').map((c) => ({ collection: c, action: 'read' })),
+    { collection: 'lt_measures', action: 'update' },
+    { collection: 'lt_measure_history', action: 'create' },
     { collection: 'lt_documents', action: 'read', permissions: { confidentiality: { _neq: 'restricted' } } },
     { collection: 'lt_comments', action: 'read', permissions: { visibility: { _in: ['members'] } } },
     { collection: 'lt_comments', action: 'create' },
