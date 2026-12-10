@@ -37,18 +37,18 @@ const roles = [
 
 const db = {
   users: [
-    { id: 'u1', email: 'admin@sb.test', first_name: 'Ana', last_name: 'Admin', role: roles[0], status: 'active', password: 'demo1234' },
-    { id: 'u2', email: 'secretariat@sb.test', first_name: 'Michael Ryan', last_name: 'Bajo', role: roles[1], status: 'active', password: 'demo1234' },
-    { id: 'u3', email: 'vice@sb.test', first_name: 'Charlotte', last_name: 'Gallego', role: roles[2], status: 'active', password: 'demo1234' },
-    { id: 'u4', email: 'member@sb.test', first_name: 'Maria', last_name: 'Santos', role: roles[3], status: 'active', password: 'demo1234' },
-    { id: 'u5', email: 'chair@sb.test', first_name: 'Jose', last_name: 'Reyes', role: roles[4], status: 'active', password: 'demo1234' },
-    { id: 'u6', email: 'auditor@sb.test', first_name: 'Ana', last_name: 'Auditor', role: roles[5], status: 'active', password: 'demo1234' },
-    { id: 'u7', email: 'visitor@sb.test', first_name: 'Vera', last_name: 'Visitor', role: roles[6], status: 'active', password: 'demo1234' },
+    { id: 'u1', email: 'admin@stacruz-sis.site', first_name: 'Ana', last_name: 'Admin', role: roles[0], status: 'active', password: 'demo1234' },
+    { id: 'u2', email: 'secretariat@stacruz-sis.site', first_name: 'Michael Ryan', last_name: 'Bajo', role: roles[1], status: 'active', password: 'demo1234' },
+    { id: 'u3', email: 'vice@stacruz-sis.site', first_name: 'Charlotte', last_name: 'Gallego', role: roles[2], status: 'active', password: 'demo1234' },
+    { id: 'u4', email: 'member@stacruz-sis.site', first_name: 'Maria', last_name: 'Santos', role: roles[3], status: 'active', password: 'demo1234' },
+    { id: 'u5', email: 'chair@stacruz-sis.site', first_name: 'Jose', last_name: 'Reyes', role: roles[4], status: 'active', password: 'demo1234' },
+    { id: 'u6', email: 'auditor@stacruz-sis.site', first_name: 'Ana', last_name: 'Auditor', role: roles[5], status: 'active', password: 'demo1234' },
+    { id: 'u7', email: 'visitor@stacruz-sis.site', first_name: 'Vera', last_name: 'Visitor', role: roles[6], status: 'active', password: 'demo1234' },
   ],
   members: [
-    { id: 'm4', full_name: 'Hon. Charlotte Fernandez Gallego', user: 'u3', position: 'vice_mayor', salutation: "Ma'am", email: 'vice@sb.test', avatar: null },
-    { id: 'm1', full_name: 'Hon. Maria Santos', user: 'u4', position: 'member', salutation: "Ma'am", email: 'member@sb.test', avatar: null },
-    { id: 'm2', full_name: 'Hon. Jose Reyes', user: 'u5', position: 'member', salutation: 'Sir', email: 'chair@sb.test', avatar: null },
+    { id: 'm4', full_name: 'Hon. Charlotte Fernandez Gallego', user: 'u3', position: 'vice_mayor', salutation: "Ma'am", email: 'vice@stacruz-sis.site', avatar: null },
+    { id: 'm1', full_name: 'Hon. Maria Santos', user: 'u4', position: 'member', salutation: "Ma'am", email: 'member@stacruz-sis.site', avatar: null },
+    { id: 'm2', full_name: 'Hon. Jose Reyes', user: 'u5', position: 'member', salutation: 'Sir', email: 'chair@stacruz-sis.site', avatar: null },
     { id: 'm3', full_name: 'Hon. Liza Cruz', user: null, position: 'member', salutation: "Ma'am", avatar: null },
     { id: 'm5', full_name: 'Hon. Ramon Dela Peña', position: 'member', salutation: 'Sir', avatar: null },
     { id: 'm6', full_name: 'Hon. Teresa Bautista', position: 'member', salutation: "Ma'am", avatar: null },

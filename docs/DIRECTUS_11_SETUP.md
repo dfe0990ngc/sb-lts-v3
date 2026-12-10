@@ -151,7 +151,7 @@ After running the clean production seed:
 4. Go to **Records → Barangays** and **Operations → Committees** to populate your LGU's barangays and standing committees.
 
 ### Option B: Sample Data Seed for Development
-Runs the clean baseline and populates `@sb.test` demo accounts, 12 SB members, committees, sessions (`67` & `68`), agenda items, sample ordinances/resolutions (including `sp_review`), referrals, document movement logs, and calendar events. **Never run in production.**
+Runs the clean baseline and populates `@stacruz-sis.site` demo accounts, 12 SB members, committees, sessions (`67` & `68`), agenda items, sample ordinances/resolutions (including `sp_review`), referrals, document movement logs, and calendar events. **Never run in production.**
 
 ```bash
 DIRECTUS_URL="http://localhost:8055" \

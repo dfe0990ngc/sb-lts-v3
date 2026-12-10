@@ -2,7 +2,7 @@
 /**
  * Development Sample Data Seed for Directus 11
  *
- * Runs clean production baseline, then seeds sample @sb.test users,
+ * Runs clean production baseline, then seeds sample @stacruz-sis.site users,
  * SB members, committees, sessions, agenda items, measures (including sp_review),
  * referrals, document movements, barangays, and events.
  *
@@ -34,13 +34,13 @@ async function main() {
   const roles = await get('/roles');
   const roleId = (name) => roles.find((r) => slug(r.name) === slug(name))?.id;
 
-  console.log('6. Seeding sample development users (@sb.test)...');
-  const uSec = await ensureUser('secretariat@sb.test', 'Michael Ryan', 'Bajo', roleId('Secretariat'));
-  const uVice = await ensureUser('vice@sb.test', 'Charlotte', 'Gallego', roleId('Presiding Officer'));
-  const uMem = await ensureUser('member@sb.test', 'Maria', 'Santos', roleId('Member'));
-  const uChair = await ensureUser('chair@sb.test', 'Jose', 'Reyes', roleId('Committee Chair'));
-  await ensureUser('auditor@sb.test', 'Ana', 'Auditor', roleId('Auditor'));
-  await ensureUser('visitor@sb.test', 'Vera', 'Visitor', roleId('Visitor'));
+  console.log('6. Seeding sample development users (@stacruz-sis.site)...');
+  const uSec = await ensureUser('secretariat@stacruz-sis.site', 'Michael Ryan', 'Bajo', roleId('Secretariat'));
+  const uVice = await ensureUser('vice@stacruz-sis.site', 'Charlotte', 'Gallego', roleId('Presiding Officer'));
+  const uMem = await ensureUser('member@stacruz-sis.site', 'Maria', 'Santos', roleId('Member'));
+  const uChair = await ensureUser('chair@stacruz-sis.site', 'Jose', 'Reyes', roleId('Committee Chair'));
+  await ensureUser('auditor@stacruz-sis.site', 'Ana', 'Auditor', roleId('Auditor'));
+  await ensureUser('visitor@stacruz-sis.site', 'Vera', 'Visitor', roleId('Visitor'));
 
   const existingMembers = await get('/items/lt_members?limit=-1');
   if (existingMembers.length > 0) {
@@ -50,9 +50,9 @@ async function main() {
 
   console.log('7. Seeding SB members & committees...');
   const membersInput = [
-    { full_name: 'Hon. Charlotte Fernandez Gallego', position: 'vice_mayor', salutation: "Ma'am", email: 'vice@sb.test', user: uVice.id },
-    { full_name: 'Hon. Maria Santos', position: 'member', salutation: "Ma'am", email: 'member@sb.test', user: uMem.id },
-    { full_name: 'Hon. Jose Reyes', position: 'member', salutation: 'Sir', email: 'chair@sb.test', user: uChair.id },
+    { full_name: 'Hon. Charlotte Fernandez Gallego', position: 'vice_mayor', salutation: "Ma'am", email: 'vice@stacruz-sis.site', user: uVice.id },
+    { full_name: 'Hon. Maria Santos', position: 'member', salutation: "Ma'am", email: 'member@stacruz-sis.site', user: uMem.id },
+    { full_name: 'Hon. Jose Reyes', position: 'member', salutation: 'Sir', email: 'chair@stacruz-sis.site', user: uChair.id },
     { full_name: 'Hon. Liza Cruz', position: 'member', salutation: "Ma'am" },
     { full_name: 'Hon. Ramon Dela Peña', position: 'member', salutation: 'Sir' },
     { full_name: 'Hon. Teresa Bautista', position: 'member', salutation: "Ma'am" },
@@ -61,7 +61,7 @@ async function main() {
     { full_name: 'Hon. Paolo Garcia', position: 'member', salutation: 'Sir' },
     { full_name: 'Hon. Rina Lopez', position: 'ex_officio_abc', salutation: "Ma'am" },
     { full_name: 'Hon. Marco Villanueva', position: 'ex_officio_sk', salutation: 'Sir' },
-    { full_name: 'Michael Ryan D. Bajo', position: 'secretary', salutation: 'Sir', email: 'secretariat@sb.test', user: uSec.id },
+    { full_name: 'Michael Ryan D. Bajo', position: 'secretary', salutation: 'Sir', email: 'secretariat@stacruz-sis.site', user: uSec.id },
   ];
 
   const mByName = {};

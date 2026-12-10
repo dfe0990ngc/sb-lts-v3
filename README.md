@@ -11,7 +11,7 @@ npm run dev
 ```
 
 Demo logins (password `demo1234` in mock mode):
-`admin@sb.test`, `secretariat@sb.test`, `vice@sb.test` (Presiding Officer), `member@sb.test`, `chair@sb.test`, `auditor@sb.test`, `visitor@sb.test`.
+`admin@stacruz-sis.site`, `secretariat@stacruz-sis.site`, `vice@stacruz-sis.site` (Presiding Officer), `member@stacruz-sis.site`, `chair@stacruz-sis.site`, `auditor@stacruz-sis.site`, `visitor@stacruz-sis.site`.
 
 ## One-Time Docker Setup (Directus 11 + Frontend + PostgreSQL)
 
