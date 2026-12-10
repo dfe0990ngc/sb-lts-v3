@@ -14,7 +14,7 @@ export default function Login() {
   return (
     <main className="login">
       <div className="login-bg" aria-hidden="true">
-        <img src="/assets/aistudio/LA-REF2-SB_46c4e0ef.jpg" alt="" />
+        <img src="/assets/aistudio/sb-building.webp" alt="" />
       </div>
       <form className="card login-card" onSubmit={submit}>
         <div className="brand-row" style={{ padding: 0 }}>
