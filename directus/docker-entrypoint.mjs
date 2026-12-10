@@ -2,7 +2,7 @@
 /**
  * Single-container Directus 11 entrypoint:
  * 1. Ensures persistent directories (/directus/database, /directus/uploads) exist and are writable by uid 1000 (node).
- * 2. Runs `npx directus bootstrap` (initializes SQLite/DB + Admin account + migrations).
+ * 2. Runs `directus bootstrap` directly (without npx /root/.npm cache issues).
  * 3. Starts Directus 11 server as `node` (uid 1000) with graceful SIGTERM/SIGINT forwarding.
  * 4. Once Directus responds healthy, automatically runs idempotent SB schema + seed (production or dev).
  */
@@ -32,11 +32,31 @@ function chownRecursive(target, uid, gid) {
   }
 }
 
+function childEnv(extraEnv = {}) {
+  return {
+    ...process.env,
+    ...(IS_ROOT ? { HOME: '/home/node', USER: 'node', LOGNAME: 'node', npm_config_cache: '/tmp/.npm' } : {}),
+    ...extraEnv,
+  };
+}
+
+function directusCommand(subcommand) {
+  const candidates = [
+    ['/directus/node_modules/.bin/directus', [subcommand]],
+    ['/directus/node_modules/directus/cli.js', null],
+    ['/usr/local/bin/directus', [subcommand]],
+  ];
+  if (fs.existsSync(candidates[0][0])) return candidates[0];
+  if (fs.existsSync(candidates[1][0])) return [process.execPath, [candidates[1][0], subcommand]];
+  if (fs.existsSync(candidates[2][0])) return candidates[2];
+  return ['npx', ['--yes', 'directus', subcommand]];
+}
+
 function runCmd(cmd, args, extraEnv = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, {
       stdio: 'inherit',
-      env: { ...process.env, ...extraEnv },
+      env: childEnv(extraEnv),
       ...(IS_ROOT ? { uid: NODE_UID, gid: NODE_GID } : {}),
     });
     child.on('error', reject);
@@ -71,12 +91,14 @@ async function main() {
   }
 
   console.log('[sb-lts] Bootstrapping Directus 11...');
-  await runCmd('npx', ['directus', 'bootstrap']);
+  const [bootCmd, bootArgs] = directusCommand('bootstrap');
+  await runCmd(bootCmd, bootArgs);
 
   console.log(`[sb-lts] Starting Directus 11 on port ${PORT}...`);
-  const directus = spawn('npx', ['directus', 'start'], {
+  const [startCmd, startArgs] = directusCommand('start');
+  const directus = spawn(startCmd, startArgs, {
     stdio: 'inherit',
-    env: process.env,
+    env: childEnv(),
     ...(IS_ROOT ? { uid: NODE_UID, gid: NODE_GID } : {}),
   });
 
@@ -104,12 +126,12 @@ async function main() {
           return;
         }
         console.log('[sb-lts] Applying SB Legislative schema & policies...');
-        await runCmd('node', ['/directus/sb-setup/schema.mjs'], setupEnv);
+        await runCmd(process.execPath, ['/directus/sb-setup/schema.mjs'], setupEnv);
 
         const seedMode = (process.env.SEED_MODE || 'production').toLowerCase();
         const seedScript = seedMode === 'dev' ? '/directus/sb-setup/seed-dev.mjs' : '/directus/sb-setup/seed-production.mjs';
         console.log(`[sb-lts] Running ${seedMode} seed...`);
-        await runCmd('node', [seedScript], setupEnv);
+        await runCmd(process.execPath, [seedScript], setupEnv);
         console.log('[sb-lts] Setup complete. App is ready.');
       })
       .catch((err) => {
