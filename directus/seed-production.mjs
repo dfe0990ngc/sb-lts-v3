@@ -53,13 +53,19 @@ const DOC_TYPES = [
 ];
 
 export async function runProductionSeed() {
-  console.log('1. Seeding singleton lt_settings...');
-  await patch('/items/lt_settings', {
-    lgu_name: LGU_NAME,
-    province: PROVINCE,
-    ref_format: '{TYPE}-{YYYY}-{SEQ4}',
-    barangay_review_days: 30,
-  });
+  console.log('1. Checking singleton lt_settings...');
+  const curSettings = await get('/items/lt_settings').catch(() => null);
+  if (!curSettings?.lgu_name) {
+    console.log('   Seeding initial lt_settings...');
+    await patch('/items/lt_settings', {
+      lgu_name: LGU_NAME,
+      province: PROVINCE,
+      ref_format: '{TYPE}-{YYYY}-{SEQ4}',
+      barangay_review_days: 30,
+    });
+  } else {
+    console.log(`   Preserving existing settings (${curSettings.lgu_name}).`);
+  }
 
   console.log('2. Seeding lt_statuses...');
   const existingStatuses = new Set((await get('/items/lt_statuses?limit=-1')).map((s) => s.code));

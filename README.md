@@ -13,9 +13,23 @@ npm run dev
 Demo logins (password `demo1234` in mock mode):
 `admin@sb.test`, `secretariat@sb.test`, `vice@sb.test` (Presiding Officer), `member@sb.test`, `chair@sb.test`, `auditor@sb.test`, `visitor@sb.test`.
 
-## Directus 11 Production Setup & Seeding
+## One-Time Docker Setup (Directus 11 + Frontend in One Container)
 
-See **[docs/DIRECTUS_11_SETUP.md](docs/DIRECTUS_11_SETUP.md)** for full instructions on configuring Directus 11, PostgreSQL search indexes, file/avatar uploads, and seeding:
+Run Directus 11 and the built React frontend together on a single container with persistent storage under `./data/` (`./data/database` and `./data/uploads`):
+
+```bash
+cp .env.example .env
+# Set DIRECTUS_KEY, DIRECTUS_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD in .env
+docker compose up -d --build
+```
+
+- **App URL**: `http://localhost:8055/`
+- **Directus Admin Studio**: `http://localhost:8055/admin`
+- Automatically provisions all `lt_*` collections, relations, roles, policies, and seeds clean production defaults on first startup (set `SEED_MODE=dev` in `.env` for sample data).
+
+## Standalone Directus 11 Setup & Seeding
+
+See **[docs/DIRECTUS_11_SETUP.md](docs/DIRECTUS_11_SETUP.md)** for full instructions on standalone Directus 11, PostgreSQL search indexes, file/avatar uploads, and seeding:
 
 ```bash
 # 1. Provision collections, relations, roles & Directus 11 policies
@@ -28,7 +42,7 @@ DIRECTUS_URL=http://localhost:8055 DIRECTUS_TOKEN=... node directus/seed-product
 DIRECTUS_URL=http://localhost:8055 DIRECTUS_TOKEN=... DEV_USER_PASSWORD=... node directus/seed-dev.mjs
 ```
 
-Set `VITE_USE_MOCK=false` and `VITE_DIRECTUS_URL=...` in `.env` when connecting to Directus 11.
+Set `VITE_USE_MOCK=false` and `VITE_DIRECTUS_URL=...` in `.env` when connecting to standalone Directus 11.
 
 ## Key Features
 - **Workflow & SP Review**: Tracks drafts, filing, Secretariat review, 1st/2nd/3rd reading, Mayor transmittal/signing/veto, mandatory 30-day Sangguniang Panlalawigan (SP) Review under RA 7160 Sec. 56, posting/publication, and effectivity.

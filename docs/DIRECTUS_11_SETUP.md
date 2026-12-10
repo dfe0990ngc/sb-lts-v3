@@ -1,10 +1,31 @@
 # Directus 11 Migration, Setup & Seeding Guide
 
-This guide walks through configuring **Directus 11** as the live backend for the **SB Legislative Tracking System**, including file uploads (PDFs & member avatars), PostgreSQL performance indexes for large tracker datasets, RBAC policies, and both **clean production** and **development sample** seeding.
+This guide covers both the **one-time single-container Docker Compose setup** (bundling the React frontend inside Directus 11 with persistent `./data/`) and standalone external Directus 11 setup.
 
 ---
 
-## 1. Prerequisites
+## 0. One-Time Setup via Docker Compose (Recommended)
+
+The root `docker-compose.yml` and `Dockerfile` run both **Directus 11** and the **React frontend** inside a single container on the same origin (`http://localhost:8055`):
+
+- **Persistent Database**: `./data/database/data.db` (mapped to `/directus/database`)
+- **Persistent Uploads**: `./data/uploads/` (mapped to `/directus/uploads` for PDFs and member avatars)
+- **Automatic One-Time Bootstrap**: On startup, `directus/docker-entrypoint.mjs` bootstraps Directus, creates all `lt_*` collections/relations/roles/policies, and runs `seed-production.mjs` (or `seed-dev.mjs` if `SEED_MODE=dev`).
+
+```bash
+cp .env.example .env
+# Edit .env to set strong DIRECTUS_KEY, DIRECTUS_SECRET, ADMIN_EMAIL, and ADMIN_PASSWORD
+docker compose up -d --build
+```
+
+- **SB Legislative App**: `http://localhost:8055/`
+- **Directus Data Studio**: `http://localhost:8055/admin`
+
+For development sample data inside Docker, set `SEED_MODE=dev` in `.env` before starting.
+
+---
+
+## 1. Standalone Prerequisites
 
 - **Node.js 20+** (built-in `fetch`, zero extra script dependencies)
 - **Directus 11** connected to PostgreSQL (recommended) or SQLite/MySQL

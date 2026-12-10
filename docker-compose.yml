@@ -1,0 +1,55 @@
+services:
+  sb-lts:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sb-lts-directus
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8055}:8055"
+    volumes:
+      - ./data/database:/directus/database
+      - ./data/uploads:/directus/uploads
+    environment:
+      PORT: "8055"
+      PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8055}"
+      KEY: "${DIRECTUS_KEY:-sb-lts-change-this-random-key-32c}"
+      SECRET: "${DIRECTUS_SECRET:-sb-lts-change-this-random-sec-32c}"
+
+      # Persistent SQLite database inside ./data/database
+      DB_CLIENT: "sqlite3"
+      DB_FILENAME: "/directus/database/data.db"
+
+      # Persistent PDF & member avatar uploads inside ./data/uploads
+      STORAGE_LOCATIONS: "local"
+      STORAGE_LOCAL_ROOT: "/directus/uploads"
+
+      # Initial Directus Administrator account (also used for one-time auto-setup)
+      ADMIN_EMAIL: "${ADMIN_EMAIL:-admin@sb.local}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-ChangeMeNow!2026}"
+
+      # Same-origin session cookie & asset transform settings
+      SESSION_COOKIE_TTL: "1d"
+      SESSION_COOKIE_SAME_SITE: "Lax"
+      SESSION_COOKIE_SECURE: "${SESSION_COOKIE_SECURE:-false}"
+      ASSETS_TRANSFORM_MAX_CONCURRENT: "4"
+      ASSETS_TRANSFORM_IMAGE_MAX_DIMENSION: "4000"
+      WEBSOCKETS_ENABLED: "false"
+      TELEMETRY: "false"
+
+      # One-time SB Legislative schema & seed setup (SEED_MODE=production | dev)
+      AUTO_SETUP: "${AUTO_SETUP:-true}"
+      SEED_MODE: "${SEED_MODE:-production}"
+      LGU_NAME: "${LGU_NAME:-Municipality of Sta. Cruz}"
+      PROVINCE: "${PROVINCE:-Davao del Sur}"
+      TERM_NAME: "${TERM_NAME:-2025–2028}"
+      TERM_START: "${TERM_START:-2025-06-30}"
+      TERM_END: "${TERM_END:-2028-06-30}"
+      DEV_USER_PASSWORD: "${DEV_USER_PASSWORD:-demo123456}"
+      FRONTEND_DIR: "/directus/frontend"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8055/server/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s

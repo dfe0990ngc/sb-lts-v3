@@ -44,7 +44,7 @@ const COLLECTIONS = [
     meta: { icon: 'flag', note: 'Workflow stages lookup' },
     schema: {},
     fields: [
-      str('code', { required: true, max: 64 }),
+      f('code', 'string', { interface: 'input' }, { is_primary_key: true, is_nullable: false, max_length: 64 }),
       str('label', { required: true }),
       int('sort_order'),
       bool('is_terminal', false),
