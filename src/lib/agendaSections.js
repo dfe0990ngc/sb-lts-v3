@@ -10,6 +10,20 @@ export const SECTIONS = [
   ['urgent_matter', 'Urgent Matter', 'business', true, 'Calendar of Business', '4.'], ['announcement', 'Announcement', 'ceremony'], ['adjournment', 'Adjournment', 'ceremony'],
 ].map(([key, label, kind, multi, group, num]) => ({ key, label, kind, multi: !!multi, group, num }));
 
+export const CREED = [
+  'I am a Philippine Councilor mandated by law to enact measures and ordinances that redound to the general welfare of my constituents in the pursuit for happiness, peace and prosperity.',
+  'I believe in public service above self as the guiding principle of my official acts.',
+  'And, as I tread the pathways of local legislation, may the Almighty guide my mind and heart that I shall be true to my constituents and the Filipino people.',
+];
+
+export const POSITION_LABEL = {
+  vice_mayor: 'Municipal Vice-Mayor',
+  member: 'Sangguniang Bayan Member',
+  ex_officio_abc: 'Ex-Officio Member (ABC President)',
+  ex_officio_sk: 'Ex-Officio Member (SK Federation President)',
+  secretary: 'Secretary to the Sanggunian',
+};
+
 const TOP = SECTIONS.reduce((a, s) => { const k = s.group || s.key; if (!a.includes(k)) a.push(k); return a; }, []);
 export const secOf = (key) => SECTIONS.find((s) => s.key === key) || { key, label: String(key).replace(/_/g, ' '), kind: 'business', multi: true };
 export const order = (key) => { const i = SECTIONS.findIndex((s) => s.key === key); return i < 0 ? 999 : i; };
@@ -20,13 +34,16 @@ export const rid = (x) => x?.id ?? x;
 export const itemText = (i, m) => (m ? `${m.reference_no} — ${m.title}` : [i.ref_no, i.source, i.title].filter(Boolean).join(' ') || secOf(i.section).label);
 
 export const ACTIONS = {
-  ceremony: [['noted', 'Done']], rollcall: [['noted', 'Done']], approval: [['approved', 'Approved'], ['deferred', 'Deferred']],
-  first: [['referred', 'Referred'], ['noted', 'Noted'], ['deferred', 'Deferred']], report: [['approved', 'Adopted'], ['deferred', 'Deferred']],
-  business: [['approved', 'Approved'], ['deferred', 'Deferred'], ['withdrawn', 'Withdrawn']],
+  ceremony: [['noted', 'Done']],
+  rollcall: [['noted', 'Confirm Roll Call']],
+  approval: [['approved', 'Approved'], ['deferred', 'Deferred']],
+  first: [['referred', 'Referred to Committee'], ['noted', 'Noted'], ['deferred', 'Deferred']],
+  report: [['approved', 'Adopt Report'], ['deferred', 'Deferred']],
+  business: [['approved', 'Approved'], ['disapproved', 'Disapproved'], ['deferred', 'Deferred'], ['withdrawn', 'Withdrawn']],
 };
 export const READING = { first_reading: 1, second_reading: 2, third_reading: 3 };
-export const SECTION_STATUS = { first_reading: 'first_reading', committee_reports: 'committee_report', second_reading: 'second_reading', third_reading: 'third_reading' };
-export const SUGGEST = { first_reading: ['calendared'], committee_reports: ['in_committee', 'committee_report'], second_reading: ['committee_report'], third_reading: ['second_reading'] };
+export const SECTION_STATUS = { first_reading: 'first_reading', committee_reports: 'committee_report', second_reading: 'second_reading', third_reading: 'approved' };
+export const SUGGEST = { first_reading: ['calendared'], committee_reports: ['in_committee', 'committee_report'], second_reading: ['committee_report'], third_reading: ['second_reading', 'third_reading'] };
 
 export const ordinal = (n) => { const x = Number(n); if (!x) return String(n ?? ''); const s = ['th', 'st', 'nd', 'rd'], v = x % 100; return `${x}${s[(v - 20) % 10] || s[v] || s[0]}`; };
 export const longDate = (d) => (d ? new Date(`${String(d).slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '');

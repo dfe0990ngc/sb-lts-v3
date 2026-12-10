@@ -18,12 +18,23 @@ const Settings = lazy(() => import('./pages/Settings'));
 const NoticePage = lazy(() => import('./pages/NoticePage'));
 const Parts = lazy(() => import('./pages/Parts'));
 const Calendar = lazy(() => import('./pages/Calendar'));
+const GlobalSearch = lazy(() => import('./pages/GlobalSearch'));
 
 export default function App() {
   return (
     <Suspense fallback={<Loading />}>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route
+          path="sessions/:id/live"
+          element={(
+            <RequireAuth>
+              <RequireRole roles={['administrator', 'secretariat']}>
+                <LiveSession />
+              </RequireRole>
+            </RequireAuth>
+          )}
+        />
         <Route element={<RequireAuth><Layout /></RequireAuth>}>
           <Route index element={<Dashboard />} />
           <Route path="measures" element={<Tracker />} />
@@ -31,11 +42,11 @@ export default function App() {
           <Route path="resolutions" element={<Tracker type="resolution" />} />
           <Route path="measures/:id" element={<MeasureDetail />} />
           <Route path="documents" element={<Documents />} />
+          <Route path="search" element={<GlobalSearch />} />
           <Route path="assistant" element={<Assistant />} />
           {RESOURCES.map((r) => <Route key={r.path} path={r.path.slice(1)} element={<RequireRole roles={r.roles.view}><CrudPage cfg={r} /></RequireRole>} />)}
           <Route path="calendar" element={<Calendar />} />
           {RESOURCES.filter((r) => r.parts).map((r) => <Route key={r.path} path={`${r.path.slice(1)}/:id`} element={<RequireRole roles={r.roles.view}><Parts res={r} /></RequireRole>} />)}
-          <Route path="sessions/:id/live" element={<RequireRole roles={['administrator', 'secretariat']}><LiveSession /></RequireRole>} />
           <Route path="sessions/:id/notice" element={<NoticePage />} />
           <Route path="admin/settings" element={<RequireRole roles={['administrator']}><Settings /></RequireRole>} />
           <Route path="admin/users" element={<RequireRole roles={['administrator']}><Users /></RequireRole>} />

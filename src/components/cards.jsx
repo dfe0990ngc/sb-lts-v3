@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarDays, CircleAlert, ClipboardList, FileText, Gavel, MapPin, Percent, ScrollText, Users, Vote, Clock3, Layers } from 'lucide-react';
 import { api } from '../api/client';
-import { Stat } from './ui';
+import { MemberAvatar, Stat } from './ui';
 import { clock } from '../lib/agendaSections';
 
 const rid = (x) => x?.id ?? x;
@@ -35,7 +35,7 @@ export async function enrichMembers(rows) {
 export function MemberCard({ row, stats: s, onEdit, onDelete }) {
   return (
     <article className="mcard">
-      <div className="mc-top"><span className={`avatar lg t-${tone(row.id)}`}>{initials(row.full_name)}</span>
+      <div className="mc-top"><MemberAvatar member={row} size="lg" />
         <div><h3><Link to={`/members/${row.id}`}>{row.full_name}</Link></h3><span className="tag">{nice(s?.position || row.position)}</span> {row.status !== 'active' && <span className="tag slate">{row.status}</span>}</div></div>
       <div className="mc-stats"><Mini label="Authored" value={s?.authored} /><Mini label="Enacted" value={s?.enacted} /><Mini label="Committees" value={s?.committees} /><Mini label="Attendance" value={s?.att == null ? null : `${s.att}%`} /></div>
       <p className="muted small">{s?.term ? `Term ${s.term}` : ' '}{s?.termsServed ? ` · ${s.termsServed} term${s.termsServed > 1 ? 's' : ''} served` : ''}{s?.chairOf ? ` · Chairs ${s.chairOf}` : ''}</p>

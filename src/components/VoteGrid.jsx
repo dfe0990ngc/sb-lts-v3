@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ErrorMsg, Loading } from './ui';
+import { ErrorMsg, Loading, MemberAvatar } from './ui';
 
 const OPTS = [['yea', 'Yea'], ['nay', 'Nay'], ['abstain', 'Abstain'], ['absent', 'Absent']];
 const rid = (x) => x?.id ?? x;
@@ -48,7 +48,7 @@ export default memo(function VoteGrid({ measureId, sessionId, readingNo, canEdit
         <button className="btn ghost" disabled={busy} onClick={() => bulk.mutate({ vote: 'absent', who: absentAtt })}>Absent per attendance</button></div>}
       <ErrorMsg error={cast.error || bulk.error} />
       <ul className="list">{(members.data || []).map((m) => { const cur = byMember.get(m.id); return (
-        <li key={m.id} className="vote-row"><span>{m.full_name}{!cur && absentAtt(m) && <small className="muted"> · marked {attOf.get(m.id)}</small>}</span>
+        <li key={m.id} className="vote-row"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><MemberAvatar member={m} size="sm" /><span>{m.full_name}{!cur && absentAtt(m) && <small className="muted"> · marked {attOf.get(m.id)}</small>}</span></span>
           <span className="seg" role="group" aria-label={`Vote of ${m.full_name}`}>{OPTS.map(([v, l]) => <button key={v} type="button" className={v} aria-pressed={cur === v} disabled={!canEdit || busy} onClick={() => cast.mutate({ member: m.id, vote: v })}>{l}</button>)}</span></li>); })}</ul>
     </div>
   );

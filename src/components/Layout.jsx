@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Building2, CalendarDays, CalendarRange, ChevronRight, Clock3, FileText, Files, FolderOpen, Gavel, Handshake, HardDrive, History, Landmark, LayoutDashboard, ListChecks, LogOut, MapPin, Menu, ScrollText, Search, Settings, Tags, UserCog, UserRound, Users } from 'lucide-react';
+import { ArrowLeftRight, Building2, CalendarDays, CalendarRange, ChevronRight, Clock3, FileText, Files, FolderOpen, Gavel, Handshake, HardDrive, History, Landmark, LayoutDashboard, ListChecks, LogOut, MapPin, Menu, ScrollText, Search, Settings, Tags, UserCog, UserRound, Users } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import Notifications from './Notifications';
 import { AI_ENABLED, USE_MOCK } from '../config';
@@ -11,9 +11,9 @@ const ADMIN = ['administrator'];
 // [path, label, icon, group, roles (undefined = taken from resources.js, null = everyone)]
 const NAV = [
   ['/', 'Dashboard', LayoutDashboard, 'Workspace', null], ['/measures', 'Legislative tracker', Gavel, 'Workspace', null], ['/ordinances', 'Ordinances', ScrollText, 'Workspace', null],
-  ['/resolutions', 'Resolutions', FileText, 'Workspace', null], ['/documents', 'Documents', FolderOpen, 'Workspace', null],
+  ['/resolutions', 'Resolutions', FileText, 'Workspace', null], ['/documents', 'Documents', FolderOpen, 'Workspace', null], ['/search', 'Global search', Search, 'Workspace', null],
   ['/sessions', 'Sessions & agenda', CalendarDays, 'Operations'], ['/calendar', 'Calendar', CalendarRange, 'Operations', null], ['/committees', 'Committees', Users, 'Operations'],
-  ['/tasks', 'Pending actions', ListChecks, 'Operations'], ['/barangay-review', 'Barangay review', Building2, 'Operations'], ['/ngo', 'NGO accreditation', Handshake, 'Operations'], ['/events', 'Events & hearings', Clock3, 'Operations'],
+  ['/movements', 'Document movements', ArrowLeftRight, 'Operations'], ['/tasks', 'Pending actions', ListChecks, 'Operations'], ['/barangay-review', 'Barangay review', Building2, 'Operations'], ['/ngo', 'NGO accreditation', Handshake, 'Operations'], ['/events', 'Events & hearings', Clock3, 'Operations'],
   ['/members', 'Members', UserRound, 'Records'], ['/terms', 'Terms', Landmark, 'Records'], ['/barangays', 'Barangays', MapPin, 'Records'], ['/documents/manage', 'Manage documents', Files, 'Records'],
   ['/audit', 'Audit trail', History, 'Administration'], ['/backups', 'Backup log', HardDrive, 'Administration'],
   ['/admin/users', 'Users', UserCog, 'Administration', ADMIN], ['/admin/document-types', 'Document types', Tags, 'Administration'], ['/admin/settings', 'Settings', Settings, 'Administration', ADMIN],
@@ -33,8 +33,14 @@ const Nav = memo(function Nav({ role }) {
 });
 
 export default function Layout() {
-  const { user, role, logout } = useAuth(); const { pathname } = useLocation(); const nav = useNavigate(); const [open, setOpen] = useState(false); const [q, setQ] = useState('');
+  const { user, role, logout } = useAuth(); const { pathname, search } = useLocation(); const nav = useNavigate(); const [open, setOpen] = useState(false); const [q, setQ] = useState('');
   useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (pathname === '/search') {
+      const sp = new URLSearchParams(search);
+      setQ(sp.get('q') || '');
+    }
+  }, [pathname, search]);
   useEffect(() => { if (!open) return undefined; const k = (e) => e.key === 'Escape' && setOpen(false); document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [open]);
   const here = NAV.filter((n) => (n[0] === '/' ? pathname === '/' : pathname.startsWith(n[0]))).sort((a, b) => b[0].length - a[0].length)[0];
   const initials = `${user.first_name?.[0] || ''}${user.last_name?.[0] || ''}`.toUpperCase();
@@ -53,7 +59,7 @@ export default function Layout() {
           <button className="icon-btn menu-btn" aria-label="Menu" aria-controls="sidebar" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Menu size={20} /></button>
           <div className="crumb">{here?.[3] || 'Workspace'}<ChevronRight size={13} /><strong>{here?.[1] || 'Overview'}</strong></div>
           <span className="spacer" />
-          <form className="top-search" role="search" onSubmit={(e) => { e.preventDefault(); nav(`/measures?q=${encodeURIComponent(q)}`); }}><Search size={15} /><input aria-label="Search measures" placeholder="Search measures…" value={q} onChange={(e) => setQ(e.target.value)} /></form>
+          <form className="top-search" role="search" onSubmit={(e) => { e.preventDefault(); nav(`/search?q=${encodeURIComponent(q.trim())}`); }}><Search size={15} /><input type="search" aria-label="Global advance search" placeholder="Global advance search…" value={q} onChange={(e) => setQ(e.target.value)} /></form>
           <Notifications />
           <span className="who">{user.first_name} {user.last_name}<small>{user.role?.name}</small></span>
           <button className="icon-btn" aria-label="Sign out" title="Sign out" onClick={() => logout.mutate()}><LogOut size={18} /></button>

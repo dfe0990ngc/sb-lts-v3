@@ -3,8 +3,8 @@ import { api } from './client';
 import { POLL_MS } from '../config';
 
 const pick = (r) => r.data;
-export const useMeasures = (filter) => useQuery({ queryKey: ['measures', filter ?? {}], queryFn: () => api.items('lt_measures', { fields: '*,author.full_name,author.user', filter, sort: '-date_filed', limit: -1 }), select: pick, placeholderData: keepPreviousData });
-export const useMeasure = (id) => useQuery({ queryKey: ['measure', id], queryFn: () => api.item('lt_measures', id, { fields: '*,author.full_name,author.user' }), select: pick });
+export const useMeasures = (filter) => useQuery({ queryKey: ['measures', filter ?? {}], queryFn: () => api.items('lt_measures', { fields: 'id,reference_no,title,type,status,priority,date_filed,target_date,date_approved,date_signed,date_sp_transmitted,sp_review_due,date_posted,date_effective,author.id,author.full_name,author.user,author.avatar', filter, sort: '-date_filed', limit: -1 }), select: pick, placeholderData: keepPreviousData });
+export const useMeasure = (id) => useQuery({ queryKey: ['measure', id], queryFn: () => api.item('lt_measures', id, { fields: '*,author.full_name,author.user,author.avatar' }), select: pick });
 export const useHistory = (id) => useQuery({ queryKey: ['history', id], queryFn: () => api.items('lt_measure_history', { fields: '*,acted_by.first_name,acted_by.last_name', filter: { measure: { _eq: id } }, sort: 'acted_at' }), select: pick });
 export const useDocuments = ({ measure, search, limit = -1, filter } = {}) => useQuery({
   queryKey: ['documents', measure ?? null, search ?? '', limit, filter ?? null],

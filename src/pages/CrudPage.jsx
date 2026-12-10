@@ -1,29 +1,102 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
-import { LayoutGrid, Plus, Rows3, Search } from 'lucide-react';
-import { api } from '../api/client';
+import { Check, LayoutGrid, Plus, Rows3, Search } from 'lucide-react';
+import { api, assetUrl } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import { Card, Dialog, ErrorMsg, Loading, PageHeading, fmt } from '../components/ui';
+import { Card, Dialog, ErrorMsg, Loading, MemberAvatar, PageHeading, fmt } from '../components/ui';
 import PdfViewer from '../components/PdfViewer';
 import Pagination from '../components/Pagination';
 import RelSelect from '../components/RelSelect';
 import { useDebounced } from '../lib/hooks';
+import { buildDirectusSearchFilter } from '../lib/search';
 
 const nice = (s) => String(s).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 const norm = (f, v) => (v == null ? '' : f.type === 'date' ? String(v).slice(0, 10) : f.type === 'datetime-local' ? String(v).slice(0, 16) : f.type === 'rel' ? v.id ?? v : v);
 const rid = (x) => x?.id ?? x;
 
+function ImagePicker({ id, value, required, onChange }) {
+  const [preview, setPreview] = useState('');
+  useEffect(() => {
+    if (value instanceof File) {
+      const u = URL.createObjectURL(value);
+      setPreview(u);
+      return () => URL.revokeObjectURL(u);
+    }
+    setPreview(value ? assetUrl(value, { width: 160, height: 160, fit: 'cover', quality: 80 }) : '');
+    return undefined;
+  }, [value]);
+
+  return (
+    <div className="img-pick">
+      {preview ? (
+        <img className="img-pick-preview" src={preview} alt="Avatar preview" />
+      ) : (
+        <MemberAvatar name="Member" size="md" />
+      )}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 180 }}>
+        <input
+          id={id}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          required={required && !value}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) onChange(f);
+          }}
+        />
+        {value && (
+          <button type="button" className="link" style={{ alignSelf: 'flex-start' }} onClick={() => onChange(null)}>
+            Remove photo
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const Field = memo(function Field({ f, value, onChange, options }) {
-  const id = `f-${f.key}`; const c = { id, required: f.required, value: value ?? '', onChange: (e) => onChange(f.key, e.target.value) };
-  if (f.type === 'checkbox') return <label className="check"><input type="checkbox" checked={!!value} onChange={(e) => onChange(f.key, e.target.checked)} /> {f.label}</label>;
-  if (f.type === 'rel') return <label htmlFor={id}>{f.label}{f.required && ' *'}<RelSelect id={id} collection={f.rel.collection} labelField={f.rel.label} sub={f.rel.sub} value={value} required={f.required} onChange={(v) => onChange(f.key, v)} /></label>;
+  const id = `f-${f.key}`;
+  const c = { id, required: f.required, value: value ?? '', onChange: (e) => onChange(f.key, e.target.value) };
+  if (f.type === 'checkbox') {
+    return (
+      <label className="check">
+        <input type="checkbox" checked={!!value} onChange={(e) => onChange(f.key, e.target.checked)} />
+        <span>{f.label}</span>
+      </label>
+    );
+  }
+  const spanCls = f.full || f.type === 'textarea' || f.type === 'file' || f.type === 'image' ? 'span2' : undefined;
+  if (f.type === 'rel') {
+    return (
+      <label htmlFor={id} className={spanCls}>
+        {f.label}{f.required && ' *'}
+        <RelSelect id={id} collection={f.rel.collection} labelField={f.rel.label} sub={f.rel.sub} value={value} required={f.required} onChange={(v) => onChange(f.key, v)} />
+        {f.hint && <span className="field-hint">{f.hint}</span>}
+      </label>
+    );
+  }
+  if (f.type === 'image') {
+    return (
+      <div className={spanCls}>
+        <label htmlFor={id}>{f.label}{f.required && ' *'}</label>
+        <ImagePicker id={id} value={value} required={f.required} onChange={(val) => onChange(f.key, val)} />
+        {f.hint && <span className="field-hint">{f.hint}</span>}
+      </div>
+    );
+  }
   const input = f.type === 'textarea' ? <textarea rows={3} {...c} />
     : f.type === 'select' ? <select {...c}><option value="">—</option>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
     : f.type === 'file' ? <input id={id} type="file" accept="application/pdf" required={f.required} onChange={(e) => onChange(f.key, e.target.files[0])} />
     : <input type={f.type || 'text'} {...c} />;
-  return <label htmlFor={id}>{f.label}{f.required && ' *'}{input}</label>;
+  return (
+    <label htmlFor={id} className={spanCls}>
+      {f.label}{f.required && ' *'}
+      {input}
+      {f.hint && <span className="field-hint">{f.hint}</span>}
+    </label>
+  );
 });
 
 function RecordForm({ fields, options, row, defaults, save, onClose }) {
@@ -31,86 +104,311 @@ function RecordForm({ fields, options, row, defaults, save, onClose }) {
   const [v, setV] = useState(() => Object.fromEntries(shown.map((f) => [f.key, row ? norm(f, row[f.key]) : f.default ?? ''])));
   const onChange = useCallback((k, val) => setV((s) => ({ ...s, [k]: val })), []);
   const submit = (e) => {
-    e.preventDefault(); const body = {};
-    shown.forEach((f) => { let x = v[f.key]; if (x === '' || x === undefined) x = f.type === 'checkbox' ? false : null; if (f.type === 'number' && x !== null) x = Number(x); if (f.type === 'file' && !(x instanceof File)) return; body[f.key] = x; });
+    e.preventDefault();
+    const body = {};
+    shown.forEach((f) => {
+      let x = v[f.key];
+      if (x === '' || x === undefined) x = f.type === 'checkbox' ? false : null;
+      if (f.type === 'number' && x !== null) x = Number(x);
+      if ((f.type === 'file' || f.type === 'image') && !(x instanceof File)) {
+        if (x === null && row?.[f.key]) body[f.key] = null;
+        return;
+      }
+      body[f.key] = x;
+    });
     save.mutate({ id: row?.id, old: row, body: row ? body : { ...body, ...defaults } });
   };
   return (
-    <form className="form" onSubmit={submit}>
+    <form className="form-grid" onSubmit={submit}>
       {shown.map((f) => <Field key={f.key} f={f} value={v[f.key]} onChange={onChange} options={options[f.key]} />)}
       <ErrorMsg error={save.error} />
-      <div className="row end"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</button></div>
+      <div className="dlg-foot">
+        <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+        <button className="btn" disabled={save.isPending}>{save.isPending ? 'Saving…' : row ? 'Save changes' : 'Create record'}</button>
+      </div>
     </form>
   );
 }
 
 // parent = { key, id, hide?, defaults?, canEdit? } embeds the table in a detail page, filtered to and linked with that parent.
 export default function CrudPage({ cfg, parent }) {
-  const { user, role } = useAuth(); const qc = useQueryClient();
+  const { user, role } = useAuth();
+  const qc = useQueryClient();
   const can = (a) => !cfg.readOnly && !!cfg.roles[a]?.includes(role);
   const ov = parent && 'canEdit' in parent ? !!parent.canEdit && !cfg.readOnly : null;
   const [canC, canU, canD] = ov !== null ? [ov, ov, ov] : [can('create'), can('update'), can('delete')];
   const fields = useMemo(() => cfg.fields.filter((f) => f.key !== parent?.key && !parent?.hide?.includes(f.key)), [cfg, parent]);
-  const scope = useMemo(() => { const s = { ...cfg.scope?.(user, role), ...(parent && { [parent.key]: { _eq: parent.id } }) }; return Object.keys(s).length ? s : undefined; }, [cfg, user, role, parent]);
+  const scope = useMemo(() => {
+    const s = { ...cfg.scope?.(user, role), ...(parent && { [parent.key]: { _eq: parent.id } }) };
+    return Object.keys(s).length ? s : undefined;
+  }, [cfg, user, role, parent]);
   const defaults = useMemo(() => ({ ...cfg.defaults?.(user), ...(parent && { [parent.key]: parent.id, ...parent.defaults }) }), [cfg, user, parent]);
-  const [search, setSearch] = useState(''); const dq = useDebounced(search, 300); // server-side, debounced
-  const [mode, setMode] = useState(cfg.card && !parent ? 'cards' : 'table'); const [page, setPage] = useState(1); const [size, setSize] = useState(parent ? 10 : cfg.card ? 12 : 25); const [sorting, setSorting] = useState([]);
+  const [search, setSearch] = useState('');
+  const dq = useDebounced(search, 300);
+  const [mode, setMode] = useState(cfg.card && !parent ? 'cards' : 'table');
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(parent ? 10 : cfg.card ? 12 : 25);
+  const [sorting, setSorting] = useState([]);
   const sort = sorting[0] ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` : cfg.sort;
-  const rows = useQuery({ queryKey: ['crud', cfg.collection, scope ?? null, dq, page, size, sort ?? null], placeholderData: keepPreviousData,
-    queryFn: () => api.items(cfg.collection, { filter: scope, sort, search: dq || undefined, limit: size, page, meta: 'filter_count' }), select: (r) => ({ list: cfg.transform ? cfg.transform(r.data) : r.data, total: r.meta?.filter_count ?? r.data.length }) });
-  const list = rows.data?.list ?? []; const total = rows.data?.total ?? 0;
-  const stats = useQuery({ queryKey: ['crud-enrich', cfg.collection, list.map((r) => r.id).join(',')], enabled: !!cfg.enrich && mode === 'cards' && list.length > 0, staleTime: 60_000, queryFn: () => cfg.enrich(list) });
+
+  const effectiveFilter = useMemo(() => {
+    if (!dq) return scope;
+    if (cfg.searchFields?.length) return buildDirectusSearchFilter(dq, cfg.searchFields, scope);
+    return scope;
+  }, [cfg.searchFields, dq, scope]);
+
+  const rows = useQuery({
+    queryKey: ['crud', cfg.collection, effectiveFilter ?? null, !cfg.searchFields?.length ? dq : '', page, size, sort ?? null],
+    placeholderData: keepPreviousData,
+    queryFn: () => api.items(cfg.collection, {
+      filter: effectiveFilter,
+      sort,
+      search: !cfg.searchFields?.length && dq ? dq : undefined,
+      limit: size,
+      page,
+      meta: 'filter_count',
+    }),
+    select: (r) => ({ list: cfg.transform ? cfg.transform(r.data) : r.data, total: r.meta?.filter_count ?? r.data.length }),
+  });
+  const list = rows.data?.list ?? [];
+  const total = rows.data?.total ?? 0;
+
+  const stats = useQuery({
+    queryKey: ['crud-enrich', cfg.collection, list.map((r) => r.id).join(',')],
+    enabled: !!cfg.enrich && mode === 'cards' && list.length > 0,
+    staleTime: 60_000,
+    queryFn: () => cfg.enrich(list),
+  });
+
   const relFields = useMemo(() => fields.filter((f) => f.type === 'rel'), [fields]);
-  // Labels for the ids on screen only (never loads a whole related collection).
-  const labels = useQueries({ queries: relFields.map((f) => { const ids = [...new Set(list.map((r) => rid(r[f.key])).filter(Boolean))].sort();
-    return { queryKey: ['rel-labels', f.rel.collection, f.rel.label, ids.join(',')], enabled: ids.length > 0, staleTime: 60_000, queryFn: () => api.items(f.rel.collection, { filter: { id: { _in: ids } }, fields: `id,${f.rel.label}`, limit: -1 }), select: (r) => new Map(r.data.map((x) => [x.id, x[f.rel.label]])) }; }), combine: (rs) => rs.map((r) => r.data) });
+  const labels = useQueries({
+    queries: relFields.map((f) => {
+      const ids = [...new Set(list.map((r) => rid(r[f.key])).filter(Boolean))].sort();
+      return {
+        queryKey: ['rel-labels', f.rel.collection, f.rel.label, ids.join(',')],
+        enabled: ids.length > 0,
+        staleTime: 60_000,
+        queryFn: () => api.items(f.rel.collection, { filter: { id: { _in: ids } }, fields: `id,${f.rel.label}`, limit: -1 }),
+        select: (r) => new Map(r.data.map((x) => [x.id, x[f.rel.label]])),
+      };
+    }),
+    combine: (rs) => rs.map((r) => r.data),
+  });
+
   const options = useMemo(() => Object.fromEntries(fields.filter((f) => f.type === 'select').map((f) => [f.key, f.options.map((o) => ({ value: o, label: nice(o) }))])), [fields]);
-  const [form, setForm] = useState(null); const [del, setDel] = useState(null); const [view, setView] = useState(null);
-  const done = () => { ['crud', 'crud-enrich', 'insight', 'documents', 'measures', 'rel-all', 'rel-count', 'rel-search', 'rel-labels'].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); setForm(null); setDel(null); };
-  const save = useMutation({ onSuccess: done, mutationFn: async ({ id, body, old }) => {
-    let b = { ...body };
-    for (const f of cfg.fields) if (f.type === 'file' && b[f.key] instanceof File) { const file = b[f.key]; Object.assign(b, await cfg.onFile?.(file)); b[f.key] = (await api.upload(file)).data.id; }
-    if (cfg.beforeSave) b = (await cfg.beforeSave(b, old, user)) ?? b;
-    return id ? api.update(cfg.collection, id, b) : api.create(cfg.collection, b);
-  } });
+  const [form, setForm] = useState(null);
+  const [del, setDel] = useState(null);
+  const [view, setView] = useState(null);
+
+  const done = () => {
+    ['crud', 'crud-enrich', 'insight', 'documents', 'measures', 'dash', 'rel-all', 'rel-count', 'rel-search', 'rel-labels'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    setForm(null);
+    setDel(null);
+  };
+
+  const save = useMutation({
+    onSuccess: done,
+    mutationFn: async ({ id, body, old }) => {
+      let b = { ...body };
+      for (const f of cfg.fields) {
+        if ((f.type === 'file' || f.type === 'image') && b[f.key] instanceof File) {
+          const file = b[f.key];
+          if (f.type === 'file' && cfg.onFile) Object.assign(b, await cfg.onFile(file));
+          b[f.key] = (await api.upload(file)).data.id;
+        }
+      }
+      if (cfg.beforeSave) b = (await cfg.beforeSave(b, old, user)) ?? b;
+      return id ? api.update(cfg.collection, id, b) : api.create(cfg.collection, b);
+    },
+  });
+
+  const markReceived = useMutation({
+    onSuccess: done,
+    mutationFn: (r) => api.update(cfg.collection, r.id, {
+      date_received: new Date().toISOString().slice(0, 10),
+      received_by: r.received_by || [user.first_name, user.last_name].filter(Boolean).join(' ') || r.to_unit,
+    }),
+  });
+
   const remove = useMutation({ mutationFn: (id) => api.remove(cfg.collection, id), onSuccess: done });
-  const edit = useCallback((r) => setForm({ row: r }), []); const ask = useCallback((r) => setDel(r), []); const show = useCallback((r) => setView(r), []);
+  const edit = useCallback((r) => setForm({ row: r }), []);
+  const ask = useCallback((r) => setDel(r), []);
+  const show = useCallback((r) => setView(r), []);
+
+  const isMovement = cfg.collection === 'lt_document_movements';
+
   const columns = useMemo(() => {
-    const cols = fields.filter((f) => f.list !== false).map((f, i) => ({ id: f.key, header: f.label,
-      accessorFn: (r) => { const x = r[f.key]; if (f.type === 'checkbox') return x ? 'Yes' : 'No'; if (x == null || x === '') return '';
-        return f.type === 'rel' ? labels[relFields.indexOf(f)]?.get(rid(x)) ?? '' : f.type === 'select' ? nice(x) : f.type === 'date' || f.type === 'datetime-local' ? fmt(x) : f.type === 'file' ? 'PDF' : String(x); },
-      enableSorting: f.type !== 'rel' && f.type !== 'file',
-      ...(i === 0 && cfg.parts && { cell: ({ row, getValue }) => <Link to={`${cfg.path}/${row.original.id}`}>{getValue()}</Link> }) }));
-    if (canU || canD || cfg.fileField) cols.push({ id: '_a', header: 'Actions', enableSorting: false, cell: ({ row }) => <span className="row">
-      {cfg.fileField && row.original[cfg.fileField] && <button className="link" onClick={() => show(row.original)}>View</button>}
-      {canU && (cfg.rowCan?.('update', row.original, user, role) ?? true) && <button className="link" onClick={() => edit(row.original)}>Edit</button>}{canD && (cfg.rowCan?.('delete', row.original, user, role) ?? true) && <button className="link" onClick={() => ask(row.original)}>Delete</button>}</span> });
+    const cols = fields.filter((f) => f.list !== false).map((f, i) => ({
+      id: f.key,
+      header: f.label,
+      accessorFn: (r) => {
+        const x = r[f.key];
+        if (f.type === 'checkbox') return x ? 'Yes' : 'No';
+        if (x == null || x === '') return '';
+        return f.type === 'rel' ? labels[relFields.indexOf(f)]?.get(rid(x)) ?? ''
+          : f.type === 'select' ? nice(x)
+          : f.type === 'date' || f.type === 'datetime-local' ? fmt(x)
+          : f.type === 'file' ? 'PDF'
+          : String(x);
+      },
+      enableSorting: f.type !== 'rel' && f.type !== 'file' && f.type !== 'image',
+      ...(i === 0 && cfg.parts && {
+        cell: ({ row, getValue }) => (
+          <Link to={`${cfg.path}/${row.original.id}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            {cfg.collection === 'lt_members' && <MemberAvatar member={row.original} size="sm" />}
+            <span>{getValue()}</span>
+          </Link>
+        ),
+      }),
+      ...(f.key === 'measure' && !cfg.parts && {
+        cell: ({ row, getValue }) => (rid(row.original.measure) ? <Link to={`/measures/${rid(row.original.measure)}`}>{getValue() || 'View'}</Link> : '—'),
+      }),
+      ...(isMovement && f.key === 'date_received' && {
+        cell: ({ row, getValue }) => (row.original.date_received ? getValue() : <span className="badge" style={{ '--c': '#b7791f' }}>In transit</span>),
+      }),
+    }));
+    if (canU || canD || cfg.fileField) {
+      cols.push({
+        id: '_a',
+        header: 'Actions',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="row" style={{ margin: 0 }}>
+            {isMovement && canU && !row.original.date_received && (
+              <button className="link" disabled={markReceived.isPending} onClick={() => markReceived.mutate(row.original)}>
+                <Check size={13} style={{ verticalAlign: 'text-bottom' }} /> Mark received
+              </button>
+            )}
+            {cfg.fileField && row.original[cfg.fileField] && <button className="link" onClick={() => show(row.original)}>View</button>}
+            {canU && (cfg.rowCan?.('update', row.original, user, role) ?? true) && <button className="link" onClick={() => edit(row.original)}>Edit</button>}
+            {canD && (cfg.rowCan?.('delete', row.original, user, role) ?? true) && <button className="link" onClick={() => ask(row.original)}>Delete</button>}
+          </span>
+        ),
+      });
+    }
     return cols;
-  }, [cfg, fields, labels, relFields, canU, canD, edit, ask, show, user, role]);
-  const table = useReactTable({ data: list, columns, state: { sorting }, onSortingChange: (u) => { setSorting(u); setPage(1); }, manualSorting: true, getCoreRowModel: getCoreRowModel() });
+  }, [cfg, fields, labels, relFields, canU, canD, edit, ask, show, user, role, isMovement, markReceived]);
+
+  const table = useReactTable({
+    data: list,
+    columns,
+    state: { sorting },
+    onSortingChange: (u) => { setSorting(u); setPage(1); },
+    manualSorting: true,
+    getCoreRowModel: getCoreRowModel(),
+  });
+
+  const delLabel = del ? (del.title || del.full_name || del.name || del.reference_no || del.ngo_name || del.to_unit || 'this record') : '';
+
   return (
     <>
-      {!parent && <PageHeading eyebrow={[cfg.group || 'Records', cfg.title]} title={cfg.title} desc={cfg.desc}>{canC && <button className="btn" onClick={() => setForm({ row: null })}><Plus size={15} /> Add</button>}</PageHeading>}
+      {!parent && (
+        <PageHeading eyebrow={[cfg.group || 'Records', cfg.title]} title={cfg.title} desc={cfg.desc}>
+          {canC && <button className="btn" onClick={() => setForm({ row: null })}><Plus size={15} /> Add</button>}
+        </PageHeading>
+      )}
       {!parent && cfg.insights && <cfg.insights />}
       <Card title={parent ? cfg.title : undefined} actions={parent && canC && <button className="btn sm" onClick={() => setForm({ row: null })}><Plus size={14} /> Add</button>}>
-        {!parent && <div className="filter-bar"><label className="top-search" style={{ width: '100%', maxWidth: 360 }}><Search size={15} /><input type="search" aria-label={`Search ${cfg.title}`} placeholder="Search…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></label>{cfg.card && <div className="seg2" role="group" aria-label="View"><button className={mode === 'cards' ? 'on' : ''} aria-pressed={mode === 'cards'} onClick={() => { setMode('cards'); setSize(12); setPage(1); }}><LayoutGrid size={14} /> Cards</button><button className={mode === 'table' ? 'on' : ''} aria-pressed={mode === 'table'} onClick={() => { setMode('table'); setSize(25); setPage(1); }}><Rows3 size={14} /> Table</button></div>}</div>}
+        {!parent && (
+          <div className="filter-bar">
+            <div className="row">
+              <label className="top-search" style={{ width: '100%', maxWidth: 360 }}>
+                <Search size={15} />
+                <input type="search" aria-label={`Search ${cfg.title}`} placeholder="Search all keywords…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+              </label>
+              {cfg.card && (
+                <div className="seg2" role="group" aria-label="View">
+                  <button className={mode === 'cards' ? 'on' : ''} aria-pressed={mode === 'cards'} onClick={() => { setMode('cards'); setSize(12); setPage(1); }}><LayoutGrid size={14} /> Cards</button>
+                  <button className={mode === 'table' ? 'on' : ''} aria-pressed={mode === 'table'} onClick={() => { setMode('table'); setSize(25); setPage(1); }}><Rows3 size={14} /> Table</button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
         {cfg.summary && rows.data && <p className="muted" aria-live="polite">{cfg.summary(list)}</p>}
-        <ErrorMsg error={rows.error} />
-        {rows.isLoading ? <Loading /> : mode === 'cards' && cfg.card ? <div className="card-grid">{list.map((r) => <cfg.card key={r.id} row={r} stats={stats.data?.[r.id]} onEdit={canU && (cfg.rowCan?.('update', r, user, role) ?? true) ? () => edit(r) : undefined} onDelete={canD ? () => ask(r) : undefined} />)}{!list.length && <p className="muted pad">No records.</p>}</div> : <div className="scroll"><table className="stack">
-          <thead>{table.getHeaderGroups().map((g) => <tr key={g.id}>{g.headers.map((h) => <th key={h.id} aria-sort={{ asc: 'ascending', desc: 'descending' }[h.column.getIsSorted()] || 'none'}>
-            {h.column.getCanSort() ? <button className="link" onClick={h.column.getToggleSortingHandler()}>{flexRender(h.column.columnDef.header, h.getContext())}{{ asc: ' ▲', desc: ' ▼' }[h.column.getIsSorted()] || ''}</button> : flexRender(h.column.columnDef.header, h.getContext())}</th>)}</tr>)}</thead>
-          <tbody>{table.getRowModel().rows.map((r) => <tr key={r.id}>{r.getVisibleCells().map((c) => <td key={c.id} data-label={c.column.columnDef.header}>{flexRender(c.column.columnDef.cell ?? ((x) => x.getValue()), c.getContext())}</td>)}</tr>)}</tbody>
-        </table>{!table.getRowModel().rows.length && <p className="muted pad">No records.</p>}</div>}
-        {!rows.isLoading && <Pagination page={page} size={size} total={total} onPage={setPage} onSize={(n) => { setSize(n); setPage(1); }} sizes={mode === 'cards' ? [12, 24, 48] : parent ? [10, 25, 50] : [10, 25, 50, 100]} />}
+        <ErrorMsg error={rows.error || markReceived.error} />
+        {rows.isLoading ? <Loading /> : mode === 'cards' && cfg.card ? (
+          <div className="card-grid">
+            {list.map((r) => (
+              <cfg.card
+                key={r.id}
+                row={r}
+                stats={stats.data?.[r.id]}
+                onEdit={canU && (cfg.rowCan?.('update', r, user, role) ?? true) ? () => edit(r) : undefined}
+                onDelete={canD ? () => ask(r) : undefined}
+              />
+            ))}
+            {!list.length && <p className="muted pad">No records.</p>}
+          </div>
+        ) : (
+          <div className="scroll">
+            <table className="stack">
+              <thead>
+                {table.getHeaderGroups().map((g) => (
+                  <tr key={g.id}>
+                    {g.headers.map((h) => (
+                      <th key={h.id} aria-sort={{ asc: 'ascending', desc: 'descending' }[h.column.getIsSorted()] || 'none'}>
+                        {h.column.getCanSort() ? (
+                          <button className="link" onClick={h.column.getToggleSortingHandler()}>
+                            {flexRender(h.column.columnDef.header, h.getContext())}
+                            {{ asc: ' ▲', desc: ' ▼' }[h.column.getIsSorted()] || ''}
+                          </button>
+                        ) : flexRender(h.column.columnDef.header, h.getContext())}
+                      </th>
+                    ))}
+                  </tr>
+                ))}
+              </thead>
+              <tbody>
+                {table.getRowModel().rows.map((r) => (
+                  <tr key={r.id}>
+                    {r.getVisibleCells().map((c) => (
+                      <td key={c.id} data-label={c.column.columnDef.header}>
+                        {flexRender(c.column.columnDef.cell ?? ((x) => x.getValue()), c.getContext())}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!table.getRowModel().rows.length && <p className="muted pad">No records.</p>}
+          </div>
+        )}
+        {!rows.isLoading && (
+          <Pagination
+            page={page}
+            size={size}
+            total={total}
+            onPage={setPage}
+            onSize={(n) => { setSize(n); setPage(1); }}
+            sizes={mode === 'cards' ? [12, 24, 48] : parent ? [10, 25, 50] : [10, 25, 50, 100]}
+          />
+        )}
       </Card>
-      <Dialog open={!!form} onClose={() => setForm(null)} title={form?.row ? `Edit ${cfg.title}` : `Add ${cfg.title}`}>
+
+      <Dialog
+        open={!!form}
+        onClose={() => setForm(null)}
+        title={form?.row ? `Edit ${cfg.title}` : `Add ${cfg.title}`}
+        subtitle={cfg.desc}
+      >
         {form && <RecordForm key={form.row?.id ?? 'new'} fields={fields} options={options} row={form.row} defaults={defaults} save={save} onClose={() => setForm(null)} />}
       </Dialog>
-      <Dialog open={!!del} onClose={() => setDel(null)} title="Delete record?">
-        <p>This cannot be undone.</p><ErrorMsg error={remove.error} />
-        <div className="row end"><button className="btn ghost" onClick={() => setDel(null)}>Cancel</button><button className="btn" disabled={remove.isPending} onClick={() => remove.mutate(del.id)}>Delete</button></div>
+
+      <Dialog open={!!del} onClose={() => setDel(null)} title="Confirm deletion" subtitle={cfg.title}>
+        <p>Remove <strong>{delLabel}</strong>? This action cannot be undone.</p>
+        <ErrorMsg error={remove.error} />
+        <div className="dlg-foot">
+          <button type="button" className="btn ghost" onClick={() => setDel(null)}>Cancel</button>
+          <button type="button" className="btn danger" disabled={remove.isPending} onClick={() => remove.mutate(del.id)}>
+            {remove.isPending ? 'Deleting…' : 'Delete'}
+          </button>
+        </div>
       </Dialog>
+
       <Dialog wide open={!!view} onClose={() => setView(null)} title={view?.title || 'Document'}>
-        {view && <PdfViewer fileId={view[cfg.fileField]} title={view.title || 'Document'} />}<div className="row end"><button className="btn ghost" onClick={() => setView(null)}>Close</button></div>
+        {view && <PdfViewer fileId={view[cfg.fileField]} title={view.title || 'Document'} />}
+        <div className="dlg-foot"><button type="button" className="btn ghost" onClick={() => setView(null)}>Close</button></div>
       </Dialog>
     </>
   );

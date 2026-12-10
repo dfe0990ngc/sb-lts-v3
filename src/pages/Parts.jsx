@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import { ErrorMsg, Loading, PageHeading } from '../components/ui';
+import { ErrorMsg, Loading, MemberAvatar, PageHeading } from '../components/ui';
 import { PARTS } from '../lib/resources';
 import AgendaBuilder from '../components/AgendaBuilder';
 import SessionFlow from '../components/SessionFlow';
@@ -19,7 +19,9 @@ export default function Parts({ res }) {
   return (
     <>
       <Link className="back-link" to={res.path}><ArrowLeft size={15} /> {res.title}</Link>
-      <PageHeading eyebrow={[res.group || 'Records', res.title]} title={res.titleOf(rec)} desc={res.flow === 'session' ? `${longDate(rec.date)} · ${clock(rec.start_time) || 'time to be set'} · ${rec.venue || 'venue to be set'}` : undefined} />
+      <PageHeading eyebrow={[res.group || 'Records', res.title]} title={res.titleOf(rec)} desc={res.flow === 'session' ? `${longDate(rec.date)} · ${clock(rec.start_time) || 'time to be set'} · ${rec.venue || 'venue to be set'}` : res.collection === 'lt_members' ? `${String(rec.position || '').replace(/_/g, ' ')}${rec.email ? ` · ${rec.email}` : ''}` : undefined}>
+        {res.collection === 'lt_members' && <MemberAvatar member={rec} size="lg" />}
+      </PageHeading>
       {res.insight && <res.insight id={id} rec={rec} />}
       {res.flow === 'session' && <SessionFlow session={rec} />}
       {res.parts.filter((p) => PARTS[p.cfg].roles.view.includes(role)).map((p) => (p.custom === 'agenda'

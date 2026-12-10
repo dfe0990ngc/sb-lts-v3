@@ -1,6 +1,6 @@
 import { API_URL, USE_MOCK } from '../config';
-import { mockRequest, mockPdfUrl } from './mock';
-import { nextSteps } from '../lib/workflow';
+import { mockRequest, mockAssetUrl, registerMockFile } from './mock';
+import { MOVEMENT_TARGET, nextSteps } from '../lib/workflow';
 
 const qs = (params = {}) => {
   const q = new URLSearchParams();
@@ -8,18 +8,35 @@ const qs = (params = {}) => {
   const s = q.toString();
   return s ? `?${s}` : '';
 };
+
 async function http(method, path, { body, params } = {}) {
   if (USE_MOCK) return mockRequest(method, path, { body, params });
-  const res = await fetch(`${API_URL}${path}${qs(params)}`, { method, credentials: 'include', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(`${API_URL}${path}${qs(params)}`, {
+    method,
+    credentials: 'include',
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
   if (res.status === 204) return { data: null };
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(json.errors?.[0]?.message || res.statusText), { status: res.status });
   return json;
 }
+
 // directus_* system collections live outside /items
 const base = (c) => (c.startsWith('directus_') ? `/${c.slice(9)}` : `/items/${c}`);
-const DATES = { filed: 'date_filed', approved: 'date_approved', transmitted: 'date_transmitted_mayor', signed: 'date_signed', published: 'date_posted', effective: 'date_effective' };
+const DATES = {
+  filed: 'date_filed',
+  approved: 'date_approved',
+  adopted: 'date_approved',
+  transmitted: 'date_transmitted_mayor',
+  signed: 'date_signed',
+  sp_review: 'date_sp_transmitted',
+  published: 'date_posted',
+  effective: 'date_effective',
+};
 const PREFIX = { ordinance: 'ORD', resolution: 'RES', proposal: 'PRO' };
+const addDays = (d, n) => new Date(new Date(d).getTime() + n * 864e5).toISOString().slice(0, 10);
 
 export const api = {
   login: ({ email, password }) => http('POST', '/auth/login', { body: { email, password, mode: 'session' } }),
@@ -31,10 +48,17 @@ export const api = {
   update: (c, id, body) => http('PATCH', `${base(c)}/${id}`, { body }),
   remove: (c, id) => http('DELETE', `${base(c)}/${id}`),
   upload: async (file) => {
-    if (USE_MOCK) return http('POST', '/files', { body: {} });
-    const fd = new FormData(); fd.append('file', file);
+    if (USE_MOCK) {
+      const res = await http('POST', '/files', { body: { filename_download: file?.name, type: file?.type } });
+      if (file) registerMockFile(res.data.id, file);
+      return res;
+    }
+    const fd = new FormData();
+    fd.append('file', file);
     const res = await fetch(`${API_URL}/files`, { method: 'POST', credentials: 'include', body: fd });
-    const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.errors?.[0]?.message || 'Upload failed'); return j;
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.errors?.[0]?.message || 'Upload failed');
+    return j;
   },
   users: () => http('GET', '/users', { params: { fields: '*,role.name', limit: -1 } }),
   roles: () => http('GET', '/roles', { params: { fields: 'id,name' } }),
@@ -49,18 +73,58 @@ export const api = {
     const year = new Date().getFullYear();
     const row = (await http('GET', '/items/lt_numbering', { params: { filter: { type: { _eq: b.type }, year: { _eq: year } }, limit: 1 } })).data[0];
     const n = (row?.last_no || 0) + 1;
-    if (row) await http('PATCH', `/items/lt_numbering/${row.id}`, { body: { last_no: n } }); else await http('POST', '/items/lt_numbering', { body: { type: b.type, year, last_no: n } });
-    return http('POST', '/items/lt_measures', { body: { ...b, status: 'draft', reference_no: `${PREFIX[b.type] || 'PRO'}-${year}-${String(n).padStart(4, '0')}` } });
+    if (row) await http('PATCH', `/items/lt_numbering/${row.id}`, { body: { last_no: n } });
+    else await http('POST', '/items/lt_numbering', { body: { type: b.type, year, last_no: n } });
+    return http('POST', '/items/lt_measures', {
+      body: { ...b, status: 'draft', reference_no: `${PREFIX[b.type] || 'PRO'}-${year}-${String(n).padStart(4, '0')}` },
+    });
   },
-  advanceMeasure: async ({ m, to, remarks, user }) => {
+  advanceMeasure: async ({ m, to, remarks, user, logMovement = true, spFields }) => {
     if (!nextSteps(m).includes(to)) throw new Error('Invalid status transition.');
     const today = new Date().toISOString().slice(0, 10);
-    const updated = await http('PATCH', `/items/lt_measures/${m.id}`, { body: { status: to, ...(DATES[to] ? { [DATES[to]]: today } : {}) } });
-    await http('POST', '/items/lt_measure_history', { body: { measure: m.id, from_status: m.status, to_status: to, action_label: to, remarks: remarks || null, acted_by: user.id, acted_at: new Date().toISOString() } });
+    const patch = {
+      status: to,
+      ...(DATES[to] ? { [DATES[to]]: today } : {}),
+      ...(to === 'sp_review' ? { sp_review_due: addDays(today, 30) } : {}),
+      ...(spFields || {}),
+    };
+    const updated = await http('PATCH', `/items/lt_measures/${m.id}`, { body: patch });
+    await http('POST', '/items/lt_measure_history', {
+      body: { measure: m.id, from_status: m.status, to_status: to, action_label: to, remarks: remarks || null, acted_by: user.id, acted_at: new Date().toISOString() },
+    });
+    if (logMovement && MOVEMENT_TARGET[to]) {
+      const docs = (await http('GET', '/items/lt_documents', { params: { filter: { measure: { _eq: m.id } }, sort: '-document_date', limit: 1 } }).catch(() => ({ data: [] }))).data;
+      const actor = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.email || 'Secretariat';
+      await http('POST', '/items/lt_document_movements', {
+        body: {
+          measure: m.id,
+          document: docs[0]?.id || null,
+          from_unit: 'Office of the Sangguniang Bayan (Secretariat)',
+          to_unit: MOVEMENT_TARGET[to],
+          date_out: today,
+          released_by: actor,
+          remarks: remarks || `Auto-logged on transition to ${to.replace(/_/g, ' ')}`,
+        },
+      }).catch(() => {});
+    }
     const watchers = (await http('GET', '/items/lt_watchlist', { params: { filter: { measure: { _eq: m.id } }, limit: -1 } }).catch(() => ({ data: [] }))).data.map((w) => w.user);
     const recips = [...new Set([m.author?.user, ...watchers].filter((x) => x && x !== user.id))];
-    await Promise.all(recips.map((r) => http('POST', '/notifications', { body: { recipient: r, subject: 'Status changed', message: `${m.reference_no} moved to ${to.replace(/_/g, ' ')}.`, collection: 'lt_measures', item: m.id } }).catch(() => {})));
+    await Promise.all(recips.map((r) => http('POST', '/notifications', {
+      body: { recipient: r, subject: 'Status changed', message: `${m.reference_no} moved to ${to.replace(/_/g, ' ')}.`, collection: 'lt_measures', item: m.id },
+    }).catch(() => {})));
     return updated;
   },
 };
-export const fileUrl = (id) => (USE_MOCK ? mockPdfUrl() : `${API_URL}/assets/${id}`);
+
+export const fileUrl = (id) => {
+  if (!id) return '';
+  const fid = typeof id === 'object' ? id.id : id;
+  return USE_MOCK ? mockAssetUrl(fid) : `${API_URL}/assets/${fid}`;
+};
+
+export const assetUrl = (id, params = {}) => {
+  if (!id) return '';
+  const fid = typeof id === 'object' ? id.id : id;
+  if (USE_MOCK) return mockAssetUrl(fid, true);
+  return `${API_URL}/assets/${fid}${qs(params)}`;
+};

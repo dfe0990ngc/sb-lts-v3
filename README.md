@@ -1,22 +1,39 @@
 # SB Legislative Tracking System (React + Directus 11)
-`npm i && cp .env.example .env && npm run dev` — demo logins (password `demo1234`): admin@, secretariat@, member@, chair@, vice@ (Presiding Officer), auditor@, visitor@ + `sb.test`.
 
-## Roles (Directus role name → app role)
-Administrator · Secretariat (alias "Secretariat Staff") · Member (alias "SB Member") · Committee Chair · Presiding Officer · Auditor (read-only incl. audit trail) · Visitor (read-only: non-draft measures, public documents, sessions, calendar). A Member/Chair/PO login must be linked to an `lt_members` row (`lt_members.user`); the Users page creates it automatically.
+Philippine Municipal Sangguniang Bayan legislative tracking system supporting end-to-end ordinance & resolution workflows (Filing through Sangguniang Panlalawigan Review & Effectivity), Live Session management, printable per-member Notice of Session letters, Document Movement Logs, member avatars, multi-keyword full-text advance search, and Directus 11 integration.
 
-## Layout
-- `src/config.js` env + poll interval (90s) · `src/lib/workflow.js` **status state machine, role rules, blockers** (mirror in lt_statuses/Flow)
-- `src/api/client.js` Directus REST wrapper (session-cookie auth) · `mock.js` sample data in Directus `{data}` shape · `hooks.js` all TanStack Query hooks
-- `src/auth/` AuthContext + route guards · `src/components/` UI, Layout, PdfViewer, Notifications · `src/pages/` one file per screen (lazy-loaded)
+## Quick Start (Offline Mock Mode)
 
-## Go live with Directus 11
-1. Set `VITE_USE_MOCK=false`. Create collections from the blueprint (`lt_measures.status` = string FK to `lt_statuses.code`).
-2. Auth uses `mode: "session"` (httpOnly cookie). Set `SESSION_COOKIE_SAME_SITE`, `CORS_ENABLED/CORS_ORIGIN`, `CORS_CREDENTIALS=true`; serve app and Directus on the same site so PDFs in the iframe carry the cookie.
-3. No custom endpoints needed: status changes run client-side (PATCH measure → POST lt_measure_history → POST notification), reference numbers via lt_numbering. Grant policies accordingly: Secretariat create/update on lt_measures, create on lt_measure_history and directus_notifications, create/update on lt_numbering; Members update own drafts + create history for filing; nobody gets update/delete on lt_measure_history. The AI assistant is off (`AI_ENABLED` in config.js).
-4. Roles are matched by name: Administrator, Secretariat, Presiding Officer, Member, Committee Chair, Viewer. Enforce everything again with Directus policies; the UI checks are convenience only.
-5. Documents are the single store for every attachment (`lt_documents` with measure/session/committee/barangay_submission/ngo_application parent). Measure attachments are forced `public`; replacing a file archives the old one in `lt_document_versions`; text is extracted client-side (pdfjs) into `extracted_text`. Extra policies needed: create on lt_document_versions, lt_watchlist (own), lt_comments; read on all new lt_* collections.
-6. Agenda builder (session page): drag-and-drop (@dnd-kit, keyboard + ↑↓ fallback), measures suggested per section by stage, Publish notifies members (needs create on directus_notifications). Vote sheets (`VoteGrid`) record one tap per member into `lt_votes` (unique on measure+session+reading+member — create that unique constraint); majority = Yea > Nay, edit `tallyOf` for your rules.
-6. Relation dropdowns use `RelSelect`: ≤ 50 records → plain select; more → searchable combobox (300 ms debounce, 20 results per request, server-side `search`). New optional fields: `lt_sessions.minutes_document` and `lt_referrals.report_document` (M2O → lt_documents). Lists load 100 rows with server-side search; the library pages 30 at a time.
-6. New collections/fields: `lt_member_terms` (member, term, position, remarks); `lt_committee_members.term` (M2O lt_terms); `lt_agenda_items.ref_no`, `source` (strings) and the expanded `section` values (see `src/lib/agendaSections.js`: call_to_order, prayer, national_anthem, provincial_hymn, municipal_hymn, councilors_creed, roll_call, approval_of_agenda, approval_of_minutes, privilege_hour, question_hour, first_reading, committee_reports, unfinished_business, second_reading, third_reading, unassigned_business, urgent_matter, announcement, adjournment); `lt_sessions.start_time` (time), `notice_date` (date). Lists are server-side paginated (`limit`, `page`, `meta=filter_count`, `sort`).
-6. Live mode (`/sessions/:id/live`) writes attendance, agenda results, `lt_measure_readings` and advances measures client-side. Direct uploads on the Documents page are `internal`/`restricted`, never public. Singleton `lt_settings` is read/patched at `/items/lt_settings`.
-7. PDFs stream from `/assets/:id` with range requests in the browser's native viewer (Ctrl+F page find; `#search=` is passed on for pdf.js). Library search uses Directus `search` over title + extracted_text.
+```bash
+npm install
+cp .env.example .env
+npm run dev
+```
+
+Demo logins (password `demo1234` in mock mode):
+`admin@sb.test`, `secretariat@sb.test`, `vice@sb.test` (Presiding Officer), `member@sb.test`, `chair@sb.test`, `auditor@sb.test`, `visitor@sb.test`.
+
+## Directus 11 Production Setup & Seeding
+
+See **[docs/DIRECTUS_11_SETUP.md](docs/DIRECTUS_11_SETUP.md)** for full instructions on configuring Directus 11, PostgreSQL search indexes, file/avatar uploads, and seeding:
+
+```bash
+# 1. Provision collections, relations, roles & Directus 11 policies
+DIRECTUS_URL=http://localhost:8055 DIRECTUS_TOKEN=... node directus/schema.mjs
+
+# 2a. Clean production seed (settings, statuses, document types, active term, numbering)
+DIRECTUS_URL=http://localhost:8055 DIRECTUS_TOKEN=... node directus/seed-production.mjs
+
+# 2b. Development sample seed (never run in production)
+DIRECTUS_URL=http://localhost:8055 DIRECTUS_TOKEN=... DEV_USER_PASSWORD=... node directus/seed-dev.mjs
+```
+
+Set `VITE_USE_MOCK=false` and `VITE_DIRECTUS_URL=...` in `.env` when connecting to Directus 11.
+
+## Key Features
+- **Workflow & SP Review**: Tracks drafts, filing, Secretariat review, 1st/2nd/3rd reading, Mayor transmittal/signing/veto, mandatory 30-day Sangguniang Panlalawigan (SP) Review under RA 7160 Sec. 56, posting/publication, and effectivity.
+- **Live Session Mode & Printable Notice**: Quorum calculation (including Ex-Officio ABC & SK), inline roll-call voting, committee referrals, floor items, and Sta. Cruz formatted individual/batch Notice of Session printing.
+- **Document Library & Chain of Custody**: PDF uploads to Directus 11 `/files` with automatic client-side text extraction (`pdfjs-dist`), version archiving, and `lt_document_movements` tracking.
+- **Member Avatars**: Image uploads on `lt_members.avatar` via Directus 11 `/files` and `/assets/:id` image transforms, displayed in member cards, profiles, legislative tracker, measure detail, roll-call attendance, and vote sheets.
+- **Global Advance Search & Searchable Dropdowns**: Multi-keyword AND-logic full-text search across measures, PDF text, sessions, agenda items, committees, members, barangay reviews, and document movements, plus searchable relation dropdowns system-wide.
+- **Paginated Legislative Tracker & Timed Calendar**: Lean field projections, multi-filter toolbar (type, status, priority, year, author), configurable page sizes, paginated Board view, and chronological event/session times on the Calendar.

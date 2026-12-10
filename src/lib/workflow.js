@@ -1,17 +1,74 @@
-// Status state machine (client mirror of lt_statuses + the advance Flow).
+// Status state machine (client mirror of lt_statuses + the advance Flow for Philippine Municipal Sangguniang Bayan).
 export const STATUS = {
-  draft: ['Draft', '#64748b'], filed: ['Filed', '#0e7c86'], under_review: ['Under Review', '#b7791f'],
-  calendared: ['Calendared', '#2b6cb0'], first_reading: ['First Reading', '#2b6cb0'], in_committee: ['In Committee', '#6b46c1'],
-  committee_report: ['Committee Report', '#6b46c1'], second_reading: ['Second Reading', '#2b6cb0'], third_reading: ['Third Reading', '#2b6cb0'],
-  approved: ['Approved', '#2f855a'], adopted: ['Adopted', '#2f855a'], transmitted: ['Transmitted to Mayor', '#0e7c86'],
-  signed: ['Signed', '#2f855a'], published: ['Posted/Published', '#2f855a'], effective: ['Effective', '#276749'], archived: ['Archived', '#718096'],
-  returned: ['Returned to Author', '#c05621'], deferred: ['Deferred', '#c05621'], withdrawn: ['Withdrawn', '#718096'],
-  disapproved: ['Disapproved', '#c53030'], vetoed: ['Vetoed', '#c53030'],
+  draft: ['Draft', '#64748b'],
+  filed: ['Filed', '#0e7c86'],
+  under_review: ['Under Review', '#b7791f'],
+  calendared: ['Calendared', '#2b6cb0'],
+  first_reading: ['First Reading', '#2b6cb0'],
+  in_committee: ['In Committee', '#6b46c1'],
+  committee_report: ['Committee Report', '#6b46c1'],
+  second_reading: ['Second Reading', '#2b6cb0'],
+  third_reading: ['Third Reading', '#2b6cb0'],
+  approved: ['Approved', '#2f855a'],
+  adopted: ['Adopted', '#2f855a'],
+  transmitted: ['Transmitted to Mayor', '#0e7c86'],
+  signed: ['Signed', '#2f855a'],
+  sp_review: ['SP Review', '#5b46c1'],
+  published: ['Posted/Published', '#2f855a'],
+  effective: ['Effective', '#276749'],
+  archived: ['Archived', '#718096'],
+  returned: ['Returned to Author', '#c05621'],
+  deferred: ['Deferred', '#c05621'],
+  withdrawn: ['Withdrawn', '#718096'],
+  disapproved: ['Disapproved', '#c53030'],
+  vetoed: ['Vetoed', '#c53030'],
 };
-const ORD = ['draft','filed','under_review','calendared','first_reading','in_committee','committee_report','second_reading','third_reading','approved','transmitted','signed','published','effective','archived'];
-const RES = ['draft','filed','under_review','calendared','adopted','transmitted','archived'];
+
+const ORD = [
+  'draft', 'filed', 'under_review', 'calendared', 'first_reading',
+  'in_committee', 'committee_report', 'second_reading', 'third_reading',
+  'approved', 'transmitted', 'signed', 'sp_review', 'published',
+  'effective', 'archived',
+];
+const RES = ['draft', 'filed', 'under_review', 'calendared', 'adopted', 'transmitted', 'archived'];
 export const PATH = { ordinance: ORD, resolution: RES, proposal: RES };
-const EXTRA = { under_review: ['returned'], third_reading: ['disapproved'], transmitted: ['vetoed'], returned: ['filed'] };
+
+const EXTRA = {
+  under_review: ['returned'],
+  third_reading: ['disapproved'],
+  adopted: ['sp_review'],
+  transmitted: ['vetoed', 'sp_review'],
+  sp_review: ['published', 'effective', 'archived', 'returned', 'disapproved'],
+  returned: ['filed'],
+};
+
+export const PIPELINE_PHASES = [
+  { key: 'intake', label: 'Intake & Review', statuses: ['draft', 'filed', 'under_review', 'returned'], color: '#b7791f' },
+  { key: 'committee', label: '1st Reading & Committee', statuses: ['calendared', 'first_reading', 'in_committee', 'committee_report'], color: '#6b46c1' },
+  { key: 'readings', label: '2nd & 3rd Reading', statuses: ['second_reading', 'third_reading'], color: '#2b6cb0' },
+  { key: 'executive', label: 'Mayor & SP Review', statuses: ['approved', 'adopted', 'transmitted', 'signed', 'sp_review'], color: '#0e7c86' },
+  { key: 'enacted', label: 'Enacted & Archived', statuses: ['published', 'effective', 'archived'], color: '#2f855a' },
+];
+
+export const MOVEMENT_UNITS = [
+  'Office of the Sangguniang Bayan (Secretariat)',
+  'Presiding Officer / Vice-Mayor',
+  'SB Committee',
+  'Office of the Municipal Mayor',
+  'Sangguniang Panlalawigan (SP)',
+  'Municipal Treasurer / Budget / MPDC',
+  'Public Posting / Bulletin Board',
+  'Records & Archives Unit',
+];
+
+export const MOVEMENT_TARGET = {
+  in_committee: 'SB Committee',
+  transmitted: 'Office of the Municipal Mayor',
+  sp_review: 'Sangguniang Panlalawigan (SP)',
+  published: 'Public Posting / Bulletin Board',
+  archived: 'Records & Archives Unit',
+};
+
 const FINAL = new Set(['archived', 'withdrawn', 'disapproved', 'vetoed', 'deferred']);
 const REMARKS = new Set(['returned', 'deferred', 'withdrawn', 'disapproved', 'vetoed']);
 export const needsRemarks = (to) => REMARKS.has(to);
@@ -20,19 +77,25 @@ export const isStaff = (role) => role === 'administrator' || role === 'secretari
 
 export function nextSteps(m) {
   if (FINAL.has(m.status)) return [];
-  const p = PATH[m.type] || RES, i = p.indexOf(m.status);
+  const p = PATH[m.type] || RES;
+  const i = p.indexOf(m.status);
   const next = i >= 0 && i < p.length - 1 ? [p[i + 1]] : [];
   next.push(...(EXTRA[m.status] || []));
   if (!['draft', 'returned'].includes(m.status)) next.push('deferred', 'withdrawn');
-  return next;
+  return [...new Set(next)];
 }
+
 export function canAdvance(role, userId, m, to) {
   if (isStaff(role)) return true;
   if (role === 'committee_chair' && to === 'committee_report') return true;
   if (role === 'presiding_officer') return ['approved', 'adopted', 'disapproved', 'signed'].includes(to);
-  if (isMember(role) && m.author?.user === userId) return (['draft', 'returned'].includes(m.status) && to === 'filed') || (to === 'withdrawn' && ['filed', 'under_review', 'returned'].includes(m.status));
+  if (isMember(role) && m.author?.user === userId) {
+    return (['draft', 'returned'].includes(m.status) && to === 'filed') ||
+      (to === 'withdrawn' && ['filed', 'under_review', 'returned'].includes(m.status));
+  }
   return false; // auditor, visitor and everyone else: read-only
 }
+
 export function blockers(m, docs, to, c = {}) {
   const out = [];
   if (to === 'in_committee' && !c.referrals?.length) out.push('Create a committee referral first.');
@@ -43,10 +106,24 @@ export function blockers(m, docs, to, c = {}) {
   if (to === 'signed' && !docs.some((d) => d.doc_type === 'signed_copy')) out.push('Upload the signed copy.');
   return out;
 }
+
 export const isMember = (role) => role === 'member' || role === 'committee_chair';
 // Role names are matched case-insensitively; these aliases map common custom names onto the app's roles.
-const ALIAS = { secretariat_staff: 'secretariat', sb_member: 'member', sb_members: 'member', secretariat_member: 'member', secretariat_members: 'member', viewer: 'visitor', guest: 'visitor', chair: 'committee_chair' };
-export const normRole = (name = '') => { const k = name.toLowerCase().trim().replace(/[\s-]+/g, '_'); return ALIAS[k] || k; };
+const ALIAS = {
+  secretariat_staff: 'secretariat',
+  sb_member: 'member',
+  sb_members: 'member',
+  secretariat_member: 'member',
+  secretariat_members: 'member',
+  viewer: 'visitor',
+  guest: 'visitor',
+  chair: 'committee_chair',
+};
+export const normRole = (name = '') => {
+  const k = name.toLowerCase().trim().replace(/[\s-]+/g, '_');
+  return ALIAS[k] || k;
+};
+
 // Plain-language guidance shown on the measure page: what happens next and who does it.
 export const HINT = {
   draft: { next: 'The author submits the draft to the Secretariat.', who: 'the author' },
@@ -60,10 +137,11 @@ export const HINT = {
   second_reading: { next: 'Take it on third reading at a following session.', who: 'the Secretariat, during the session' },
   third_reading: { next: 'Members vote. Record the votes, then mark it Approved or Disapproved.', who: 'the Secretariat and Presiding Officer' },
   approved: { next: 'Transmit the approved measure to the Mayor.', who: 'the Secretariat' },
-  adopted: { next: 'Transmit the adopted resolution.', who: 'the Secretariat' },
+  adopted: { next: 'Transmit the adopted resolution to the Mayor or Sangguniang Panlalawigan.', who: 'the Secretariat' },
   transmitted: { next: 'Waiting for the Mayor to sign or veto. Upload the signed copy.', who: 'the Mayor, then the Secretariat' },
-  signed: { next: 'Post and publish it, then record the posting date.', who: 'the Secretariat' },
-  published: { next: 'It takes effect on its effectivity date.', who: 'the Secretariat' },
+  signed: { next: 'Forward the signed ordinance to the Sangguniang Panlalawigan (SP) for review within 3 days (RA 7160 Sec. 56).', who: 'the Secretariat' },
+  sp_review: { next: 'Under 30-day Sangguniang Panlalawigan review. Record SP validation or proceed to posting/publication.', who: 'the Sangguniang Panlalawigan & Secretariat' },
+  published: { next: 'Post and publish it, then record the effectivity date.', who: 'the Secretariat' },
   effective: { next: 'Archive it once everything is complete.', who: 'the Secretariat' },
   deferred: { next: 'Deferred. No further steps unless it is re-filed.', who: 'the Secretariat' },
 };
