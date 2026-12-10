@@ -1,0 +1,22 @@
+# SB Legislative Tracking System (React + Directus 11)
+`npm i && cp .env.example .env && npm run dev` — demo logins (password `demo1234`): admin@, secretariat@, member@, chair@, vice@ (Presiding Officer), auditor@, visitor@ + `sb.test`.
+
+## Roles (Directus role name → app role)
+Administrator · Secretariat (alias "Secretariat Staff") · Member (alias "SB Member") · Committee Chair · Presiding Officer · Auditor (read-only incl. audit trail) · Visitor (read-only: non-draft measures, public documents, sessions, calendar). A Member/Chair/PO login must be linked to an `lt_members` row (`lt_members.user`); the Users page creates it automatically.
+
+## Layout
+- `src/config.js` env + poll interval (90s) · `src/lib/workflow.js` **status state machine, role rules, blockers** (mirror in lt_statuses/Flow)
+- `src/api/client.js` Directus REST wrapper (session-cookie auth) · `mock.js` sample data in Directus `{data}` shape · `hooks.js` all TanStack Query hooks
+- `src/auth/` AuthContext + route guards · `src/components/` UI, Layout, PdfViewer, Notifications · `src/pages/` one file per screen (lazy-loaded)
+
+## Go live with Directus 11
+1. Set `VITE_USE_MOCK=false`. Create collections from the blueprint (`lt_measures.status` = string FK to `lt_statuses.code`).
+2. Auth uses `mode: "session"` (httpOnly cookie). Set `SESSION_COOKIE_SAME_SITE`, `CORS_ENABLED/CORS_ORIGIN`, `CORS_CREDENTIALS=true`; serve app and Directus on the same site so PDFs in the iframe carry the cookie.
+3. No custom endpoints needed: status changes run client-side (PATCH measure → POST lt_measure_history → POST notification), reference numbers via lt_numbering. Grant policies accordingly: Secretariat create/update on lt_measures, create on lt_measure_history and directus_notifications, create/update on lt_numbering; Members update own drafts + create history for filing; nobody gets update/delete on lt_measure_history. The AI assistant is off (`AI_ENABLED` in config.js).
+4. Roles are matched by name: Administrator, Secretariat, Presiding Officer, Member, Committee Chair, Viewer. Enforce everything again with Directus policies; the UI checks are convenience only.
+5. Documents are the single store for every attachment (`lt_documents` with measure/session/committee/barangay_submission/ngo_application parent). Measure attachments are forced `public`; replacing a file archives the old one in `lt_document_versions`; text is extracted client-side (pdfjs) into `extracted_text`. Extra policies needed: create on lt_document_versions, lt_watchlist (own), lt_comments; read on all new lt_* collections.
+6. Agenda builder (session page): drag-and-drop (@dnd-kit, keyboard + ↑↓ fallback), measures suggested per section by stage, Publish notifies members (needs create on directus_notifications). Vote sheets (`VoteGrid`) record one tap per member into `lt_votes` (unique on measure+session+reading+member — create that unique constraint); majority = Yea > Nay, edit `tallyOf` for your rules.
+6. Relation dropdowns use `RelSelect`: ≤ 50 records → plain select; more → searchable combobox (300 ms debounce, 20 results per request, server-side `search`). New optional fields: `lt_sessions.minutes_document` and `lt_referrals.report_document` (M2O → lt_documents). Lists load 100 rows with server-side search; the library pages 30 at a time.
+6. New collections/fields: `lt_member_terms` (member, term, position, remarks); `lt_committee_members.term` (M2O lt_terms); `lt_agenda_items.ref_no`, `source` (strings) and the expanded `section` values (see `src/lib/agendaSections.js`: call_to_order, prayer, national_anthem, provincial_hymn, municipal_hymn, councilors_creed, roll_call, approval_of_agenda, approval_of_minutes, privilege_hour, question_hour, first_reading, committee_reports, unfinished_business, second_reading, third_reading, unassigned_business, urgent_matter, announcement, adjournment); `lt_sessions.start_time` (time), `notice_date` (date). Lists are server-side paginated (`limit`, `page`, `meta=filter_count`, `sort`).
+6. Live mode (`/sessions/:id/live`) writes attendance, agenda results, `lt_measure_readings` and advances measures client-side. Direct uploads on the Documents page are `internal`/`restricted`, never public. Singleton `lt_settings` is read/patched at `/items/lt_settings`.
+7. PDFs stream from `/assets/:id` with range requests in the browser's native viewer (Ctrl+F page find; `#search=` is passed on for pdf.js). Library search uses Directus `search` over title + extracted_text.

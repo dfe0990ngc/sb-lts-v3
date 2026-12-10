@@ -1,0 +1,57 @@
+import { useMutation, useQueries, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { api } from './client';
+import { POLL_MS } from '../config';
+
+const pick = (r) => r.data;
+export const useMeasures = (filter) => useQuery({ queryKey: ['measures', filter ?? {}], queryFn: () => api.items('lt_measures', { fields: '*,author.full_name,author.user', filter, sort: '-date_filed', limit: -1 }), select: pick, placeholderData: keepPreviousData });
+export const useMeasure = (id) => useQuery({ queryKey: ['measure', id], queryFn: () => api.item('lt_measures', id, { fields: '*,author.full_name,author.user' }), select: pick });
+export const useHistory = (id) => useQuery({ queryKey: ['history', id], queryFn: () => api.items('lt_measure_history', { fields: '*,acted_by.first_name,acted_by.last_name', filter: { measure: { _eq: id } }, sort: 'acted_at' }), select: pick });
+export const useDocuments = ({ measure, search, limit = -1, filter } = {}) => useQuery({
+  queryKey: ['documents', measure ?? null, search ?? '', limit, filter ?? null],
+  queryFn: () => api.items('lt_documents', { fields: 'id,title,doc_type,confidentiality,status,version_no,document_date,file,measure,session,committee,physical_location', filter: { ...(measure && { measure: { _eq: measure } }), ...filter }, search: search || undefined, limit }),
+  select: pick, placeholderData: keepPreviousData });
+export const useTasks = (enabled = true) => useQuery({ enabled, queryKey: ['tasks'], queryFn: () => api.items('lt_tasks', { filter: { status: { _eq: 'open' } }, limit: -1 }), select: pick });
+export const useNotifications = () => useQuery({ queryKey: ['notifications'], queryFn: api.notifications, select: pick, refetchInterval: POLL_MS, refetchIntervalInBackground: false, refetchOnWindowFocus: true });
+export const useUsers = () => useQuery({ queryKey: ['users'], queryFn: api.users, select: pick });
+export const useRoles = () => useQuery({ queryKey: ['roles'], queryFn: api.roles, select: pick, staleTime: Infinity });
+
+export function useAdvance() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: api.advanceMeasure, onSuccess: (_, v) => { ['measures', 'history', 'notifications', 'tasks'].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); qc.invalidateQueries({ queryKey: ['measure', v.m.id] }); } });
+}
+export function useCreateMeasure() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (b) => api.createMeasure(b), onSuccess: () => qc.invalidateQueries({ queryKey: ['measures'] }) });
+}
+export function useCreateUser() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: api.createUser, onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }) });
+}
+export function useMarkRead() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: api.markRead, onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }) });
+}
+export const useAsk = () => useMutation({ mutationFn: api.ask, select: pick });
+export function useUpdateMeasure(id) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (b) => api.update('lt_measures', id, b), onSuccess: () => { qc.invalidateQueries({ queryKey: ['measures'] }); qc.invalidateQueries({ queryKey: ['measure', id] }); } });
+}
+export function useDeleteMeasure(id) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => api.remove('lt_measures', id), onSuccess: () => qc.invalidateQueries({ queryKey: ['measures'] }) });
+}
+export const useChecks = (id) => useQueries({
+  queries: ['lt_referrals', 'lt_measure_readings', 'lt_votes'].map((c) => ({ queryKey: ['crud', c, { measure: { _eq: id } }], queryFn: () => api.items(c, { filter: { measure: { _eq: id } }, limit: -1 }), select: pick })),
+  combine: (rs) => ({ referrals: rs[0].data, readings: rs[1].data, votes: rs[2].data }),
+});
+export function useWatch(id, uid) {
+  const qc = useQueryClient(); const key = ['watch', id, uid];
+  const q = useQuery({ queryKey: key, queryFn: () => api.items('lt_watchlist', { filter: { measure: { _eq: id }, user: { _eq: uid } }, limit: 1 }), select: pick });
+  const m = useMutation({ mutationFn: () => (q.data?.length ? api.remove('lt_watchlist', q.data[0].id) : api.create('lt_watchlist', { measure: id, user: uid })), onSuccess: () => qc.invalidateQueries({ queryKey: key }) });
+  return { watching: !!q.data?.length, toggle: m.mutate, pending: m.isPending };
+}
+export function useUpdateUser() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: ({ id, body }) => api.updateUser(id, body), onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }) });
+}
+export const useMyMember = (uid) => useQuery({ queryKey: ['my-member', uid], staleTime: 5 * 60_000, queryFn: () => api.items('lt_members', { filter: { user: { _eq: uid } }, limit: 1 }), select: (r) => r.data[0] ?? null });
