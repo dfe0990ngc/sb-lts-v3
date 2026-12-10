@@ -1,14 +1,34 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sb-lts-postgres
+    restart: unless-stopped
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-directus}"
+      POSTGRES_USER: "${POSTGRES_USER:-directus}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-sb-lts-pg-change-me}"
+      PGDATA: "/var/lib/postgresql/data/pgdata"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-directus} -d ${POSTGRES_DB:-directus}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
   sb-lts:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: sb-lts-directus
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "${APP_PORT:-8055}:8055"
     volumes:
-      - ./data/database:/directus/database
       - ./data/uploads:/directus/uploads
     environment:
       PORT: "8055"
@@ -16,9 +36,13 @@ services:
       KEY: "${DIRECTUS_KEY:-sb-lts-change-this-random-key-32c}"
       SECRET: "${DIRECTUS_SECRET:-sb-lts-change-this-random-sec-32c}"
 
-      # Persistent SQLite database inside ./data/database
-      DB_CLIENT: "sqlite3"
-      DB_FILENAME: "/directus/database/data.db"
+      # Persistent PostgreSQL database inside ./data/postgres
+      DB_CLIENT: "pg"
+      DB_HOST: "postgres"
+      DB_PORT: "5432"
+      DB_DATABASE: "${POSTGRES_DB:-directus}"
+      DB_USER: "${POSTGRES_USER:-directus}"
+      DB_PASSWORD: "${POSTGRES_PASSWORD:-sb-lts-pg-change-me}"
 
       # Persistent PDF & member avatar uploads inside ./data/uploads
       STORAGE_LOCATIONS: "local"
@@ -37,7 +61,7 @@ services:
       WEBSOCKETS_ENABLED: "false"
       TELEMETRY: "false"
 
-      # One-time SB Legislative schema & seed setup (SEED_MODE=production | dev)
+      # One-time SB Legislative schema, seed & PostgreSQL index setup (SEED_MODE=production | dev)
       AUTO_SETUP: "${AUTO_SETUP:-true}"
       SEED_MODE: "${SEED_MODE:-production}"
       LGU_NAME: "${LGU_NAME:-Municipality of Sta. Cruz}"
@@ -52,4 +76,4 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-      start_period: 25s
+      start_period: 30s

@@ -13,19 +13,19 @@ npm run dev
 Demo logins (password `demo1234` in mock mode):
 `admin@sb.test`, `secretariat@sb.test`, `vice@sb.test` (Presiding Officer), `member@sb.test`, `chair@sb.test`, `auditor@sb.test`, `visitor@sb.test`.
 
-## One-Time Docker Setup (Directus 11 + Frontend in One Container)
+## One-Time Docker Setup (Directus 11 + Frontend + PostgreSQL)
 
-Run Directus 11 and the built React frontend together on a single container with persistent storage under `./data/` (`./data/database` and `./data/uploads`):
+Run Directus 11 (bundling the built React frontend) alongside PostgreSQL 16 with persistent storage under `./data/` (`./data/postgres` and `./data/uploads`):
 
 ```bash
 cp .env.example .env
-# Set DIRECTUS_KEY, DIRECTUS_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD in .env
+# Set POSTGRES_PASSWORD, DIRECTUS_KEY, DIRECTUS_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD in .env
 docker compose up -d --build
 ```
 
 - **App URL**: `http://localhost:8055/`
 - **Directus Admin Studio**: `http://localhost:8055/admin`
-- Automatically provisions all `lt_*` collections, relations, roles, policies, and seeds clean production defaults on first startup (set `SEED_MODE=dev` in `.env` for sample data).
+- Automatically provisions all `lt_*` collections, relations, roles, policies, PostgreSQL `pg_trgm` indexes, and seeds clean production defaults on first startup (set `SEED_MODE=dev` in `.env` for sample data).
 
 ## Standalone Directus 11 Setup & Seeding
 

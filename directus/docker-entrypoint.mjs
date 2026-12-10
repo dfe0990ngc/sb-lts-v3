@@ -83,16 +83,28 @@ async function waitForHealth(timeoutMs = 120_000) {
 }
 
 async function main() {
-  fs.mkdirSync(DB_DIR, { recursive: true });
+  const dbClient = (process.env.DB_CLIENT || 'sqlite3').toLowerCase();
+  if (dbClient === 'sqlite3') {
+    fs.mkdirSync(DB_DIR, { recursive: true });
+    if (IS_ROOT) chownRecursive(DB_DIR, NODE_UID, NODE_GID);
+  }
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   if (IS_ROOT) {
-    chownRecursive(DB_DIR, NODE_UID, NODE_GID);
     chownRecursive(UPLOADS_DIR, NODE_UID, NODE_GID);
   }
 
-  console.log('[sb-lts] Bootstrapping Directus 11...');
+  console.log(`[sb-lts] Bootstrapping Directus 11 (${dbClient})...`);
   const [bootCmd, bootArgs] = directusCommand('bootstrap');
-  await runCmd(bootCmd, bootArgs);
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    try {
+      await runCmd(bootCmd, bootArgs);
+      break;
+    } catch (err) {
+      if (attempt === 5) throw err;
+      console.warn(`[sb-lts] Bootstrap attempt ${attempt} failed (${err.message}); retrying in 2s...`);
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
 
   console.log(`[sb-lts] Starting Directus 11 on port ${PORT}...`);
   const [startCmd, startArgs] = directusCommand('start');
@@ -132,6 +144,11 @@ async function main() {
         const seedScript = seedMode === 'dev' ? '/directus/sb-setup/seed-dev.mjs' : '/directus/sb-setup/seed-production.mjs';
         console.log(`[sb-lts] Running ${seedMode} seed...`);
         await runCmd(process.execPath, [seedScript], setupEnv);
+
+        console.log('[sb-lts] Ensuring database performance indexes...');
+        await runCmd(process.execPath, ['/directus/sb-setup/apply-indexes.mjs']).catch((err) => {
+          console.warn('[sb-lts] Index step skipped:', err.message);
+        });
         console.log('[sb-lts] Setup complete. App is ready.');
       })
       .catch((err) => {

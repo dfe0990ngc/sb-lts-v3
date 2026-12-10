@@ -21,7 +21,8 @@ const txt = (field, opts = {}) => f(field, 'text', { interface: 'input-multiline
 const int = (field, opts = {}) => f(field, 'integer', { interface: 'input' }, { is_nullable: !opts.required, default_value: opts.default });
 const dec = (field, opts = {}) => f(field, 'float', { interface: 'input' }, { is_nullable: !opts.required });
 const bool = (field, def = false) => f(field, 'boolean', { interface: 'boolean' }, { is_nullable: false, default_value: def });
-const dt = (field, type = 'date', required = false) => f(field, type, { interface: 'datetime' }, { is_nullable: !required });
+const dt = (field, type = 'date', required = false) =>
+  f(field, type === 'datetime' ? 'dateTime' : type, { interface: 'datetime' }, { is_nullable: !required });
 const tsAuto = (field) => f(field, 'timestamp', { interface: 'datetime', special: ['date-created'], readonly: true }, { is_nullable: true });
 const m2o = (field, { special, interface: iface = 'select-dropdown-m2o', required = false } = {}) =>
   f(field, 'uuid', { interface: iface, ...(special ? { special } : {}) }, { is_nullable: !required });
@@ -314,7 +315,7 @@ const COLLECTIONS = [
     collection: 'lt_events',
     meta: { icon: 'calendar_today' },
     schema: {},
-    fields: [uuidPk(), str('title', { required: true }), str('event_type'), dt('start_at', 'datetime', true), dt('end_at', 'datetime'), str('venue'), m2o('committee')],
+    fields: [uuidPk(), str('title', { required: true }), str('event_type'), dt('start_at', 'dateTime', true), dt('end_at', 'dateTime'), str('venue'), m2o('committee')],
   },
   {
     collection: 'lt_comments',
@@ -332,7 +333,7 @@ const COLLECTIONS = [
     collection: 'lt_backup_logs',
     meta: { icon: 'backup' },
     schema: {},
-    fields: [uuidPk(), dt('run_at', 'datetime', true), str('type'), str('status'), str('location', { max: 500 }), dec('size_mb'), txt('notes')],
+    fields: [uuidPk(), dt('run_at', 'dateTime', true), str('type'), str('status'), str('location', { max: 500 }), dec('size_mb'), txt('notes')],
   },
 ];
 

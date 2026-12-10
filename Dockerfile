@@ -17,7 +17,7 @@ USER root
 
 COPY --chown=node:node --from=frontend-builder /app/dist /directus/frontend
 COPY --chown=node:node directus/extensions/sb-frontend /directus/extensions/sb-frontend
-COPY --chown=node:node directus/client.mjs directus/schema.mjs directus/seed-production.mjs directus/seed-dev.mjs directus/docker-entrypoint.mjs /directus/sb-setup/
+COPY --chown=node:node directus/client.mjs directus/schema.mjs directus/seed-production.mjs directus/seed-dev.mjs directus/apply-indexes.mjs directus/indexes.sqlite.sql directus/indexes.postgres.sql directus/docker-entrypoint.mjs /directus/sb-setup/
 
 RUN mkdir -p /directus/database /directus/uploads && chown -R node:node /directus/database /directus/uploads
 

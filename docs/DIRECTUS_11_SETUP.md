@@ -6,15 +6,15 @@ This guide covers both the **one-time single-container Docker Compose setup** (b
 
 ## 0. One-Time Setup via Docker Compose (Recommended)
 
-The root `docker-compose.yml` and `Dockerfile` run both **Directus 11** and the **React frontend** inside a single container on the same origin (`http://localhost:8055`):
+The root `docker-compose.yml` and `Dockerfile` run **Directus 11 + the built React frontend** alongside **PostgreSQL 16**, all persisted inside `./data/`:
 
-- **Persistent Database**: `./data/database/data.db` (mapped to `/directus/database`)
+- **Persistent PostgreSQL Database**: `./data/postgres/` (mapped to `/var/lib/postgresql/data`)
 - **Persistent Uploads**: `./data/uploads/` (mapped to `/directus/uploads` for PDFs and member avatars)
-- **Automatic One-Time Bootstrap**: On startup, `directus/docker-entrypoint.mjs` bootstraps Directus, creates all `lt_*` collections/relations/roles/policies, and runs `seed-production.mjs` (or `seed-dev.mjs` if `SEED_MODE=dev`).
+- **Automatic One-Time Bootstrap**: On startup, `directus/docker-entrypoint.mjs` bootstraps Directus, creates all `lt_*` collections/relations/roles/policies, runs `seed-production.mjs` (or `seed-dev.mjs` if `SEED_MODE=dev`), and applies PostgreSQL performance & `pg_trgm` indexes (`directus/indexes.postgres.sql`).
 
 ```bash
 cp .env.example .env
-# Edit .env to set strong DIRECTUS_KEY, DIRECTUS_SECRET, ADMIN_EMAIL, and ADMIN_PASSWORD
+# Edit .env to set strong POSTGRES_PASSWORD, DIRECTUS_KEY, DIRECTUS_SECRET, ADMIN_EMAIL, and ADMIN_PASSWORD
 docker compose up -d --build
 ```
 
@@ -95,26 +95,35 @@ node directus/schema.mjs
 
 ---
 
-## 4. Recommended PostgreSQL Indexes (For Large Measure & Document Counts)
+## 4. Database Indexing (For Large Measure & Document Counts)
 
-As `lt_measures` and `lt_documents` grow to thousands of records, add these PostgreSQL indexes directly on the database to keep paginated Legislative Tracker queries, multi-keyword searches, and vote roll-calls instantaneous:
+As `lt_measures` and `lt_documents` grow to thousands of records, add indexes so paginated Legislative Tracker queries, multi-keyword searches, and vote roll-calls stay fast.
 
-```sql
--- Speed up paginated sorting and filtering on Legislative Tracker
-CREATE INDEX IF NOT EXISTS idx_lt_measures_date_filed ON lt_measures (date_filed DESC);
-CREATE INDEX IF NOT EXISTS idx_lt_measures_status_type ON lt_measures (status, type, priority);
-CREATE INDEX IF NOT EXISTS idx_lt_measures_author ON lt_measures (author);
+### Option A: Docker Compose (Automatic PostgreSQL Indexing)
+When using `docker compose up -d --build`, `directus/docker-entrypoint.mjs` automatically applies `directus/indexes.postgres.sql` (including `CREATE EXTENSION IF NOT EXISTS pg_trgm` and GIN trigram search indexes) after schema creation and seeding. To re-apply manually anytime:
 
--- Prevent duplicate roll-call votes per measure + session + reading + member
-CREATE UNIQUE INDEX IF NOT EXISTS uq_lt_votes_sheet
-  ON lt_votes (measure, session, reading_no, member);
+```bash
+docker compose exec sb-lts node /directus/sb-setup/apply-indexes.mjs
+```
 
--- Optional PostgreSQL trigram indexes for fast multi-keyword ILIKE (_icontains) search
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE INDEX IF NOT EXISTS idx_lt_measures_title_trgm ON lt_measures USING gin (title gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS idx_lt_measures_ref_trgm ON lt_measures USING gin (reference_no gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS idx_lt_documents_text_trgm ON lt_documents USING gin (extracted_text gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS idx_lt_documents_title_trgm ON lt_documents USING gin (title gin_trgm_ops);
+Or via `psql` inside the PostgreSQL container:
+
+```bash
+docker compose exec -T postgres psql -U directus -d directus < directus/indexes.postgres.sql
+```
+
+### Option B: Standalone PostgreSQL
+Run `directus/indexes.postgres.sql` using `psql` (or pgAdmin / DBeaver):
+
+```bash
+psql "postgresql://USER:PASSWORD@HOST:5432/DB_NAME" -f directus/indexes.postgres.sql
+```
+
+### Option C: SQLite (If using `DB_CLIENT=sqlite3`)
+Run `directus/indexes.sqlite.sql` (standard B-tree indexes only):
+
+```bash
+sqlite3 ./data/database/data.db < directus/indexes.sqlite.sql
 ```
 
 ---
