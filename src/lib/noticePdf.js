@@ -13,13 +13,19 @@ import {
 
 const PAGE_W = 8.5;
 const PAGE_H = 13; // Philippine Folio / Long Bond (8.5in x 13in)
-const MARGIN_L = 0.85;
-const MARGIN_R = 0.75;
-const MARGIN_T = 0.42;
-const FOOTER_RULE_Y = 12.34;
-const FOOTER_TEXT_Y = 12.52;
-const MAX_Y = 12.16;
+const MARGIN_L = 0.9;
+const MARGIN_R = 0.8;
+const MARGIN_T = 0.45;
+const FOOTER_RULE_Y = 12.32;
+const FOOTER_TEXT_Y = 12.50;
+const MAX_Y = 12.12;
 const CONTENT_W = PAGE_W - MARGIN_L - MARGIN_R;
+
+// Formal ~1.15 Word-equivalent line heights (in inches for 10pt / 9.8pt body text)
+const BODY_SIZE = 10;
+const BODY_LH = 0.19; // ~1.15 formal spacing (13.7pt leading for 10pt font)
+const ITEM_SIZE = 9.8;
+const ITEM_LH = 0.185;
 
 const stripHon = (n = '') => n.replace(/^hon\.?\s*/i, '').trim();
 const formatHon = (n = '') => {
@@ -89,7 +95,7 @@ function drawHeader(doc, { town, province, logo }) {
   doc.line(MARGIN_L, ruleY + 0.04, PAGE_W - MARGIN_R, ruleY + 0.04);
 
   doc.setTextColor(27, 38, 49);
-  return ruleY + 0.3;
+  return ruleY + 0.32;
 }
 
 function drawRichParagraph(doc, runs, { x, y, maxWidth, lineHeight, fontSize = 10, ensureSpace }) {
@@ -200,17 +206,18 @@ function measureWrappedLines(doc, text, maxWidth, fontSize, firstIndent = 0) {
 }
 
 function drawCreedBox(doc, y, ensureSpace) {
-  const boxX = MARGIN_L + 0.28;
-  const boxW = CONTENT_W - 0.28;
-  const padX = 0.22;
-  const padY = 0.16;
-  const lineH = 0.17;
+  const boxX = MARGIN_L + 0.3;
+  const boxW = CONTENT_W - 0.3;
+  const padX = 0.24;
+  const padY = 0.18;
+  const lineH = 0.185;
+  const paraGap = 0.10;
   const textW = boxW - padX * 2;
-  const paraBlocks = CREED.map((p) => measureWrappedLines(doc, p, textW, 9.4, 0.28));
+  const paraBlocks = CREED.map((p) => measureWrappedLines(doc, p, textW, 9.6, 0.28));
   const totalLines = paraBlocks.reduce((acc, b) => acc + b.length, 0);
-  const boxH = padY * 2 + 0.22 + totalLines * lineH + (paraBlocks.length - 1) * 0.08;
+  const boxH = padY * 2 + 0.24 + totalLines * lineH + (paraBlocks.length - 1) * paraGap;
 
-  y = ensureSpace(boxH + 0.06, y);
+  y = ensureSpace(boxH + 0.1, y);
 
   doc.setFillColor(247, 251, 254);
   doc.setDrawColor(90, 155, 196);
@@ -219,20 +226,20 @@ function drawCreedBox(doc, y, ensureSpace) {
 
   doc.setTextColor(27, 38, 49);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.8);
+  doc.setFontSize(10);
   doc.text("THE COUNCILOR'S CREED", boxX + boxW / 2, y + padY + 0.08, { align: 'center' });
 
-  let cy = y + padY + 0.28;
+  let cy = y + padY + 0.30;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.4);
+  doc.setFontSize(9.6);
   for (const lines of paraBlocks) {
     for (const ln of lines) {
       doc.text(ln.text, boxX + padX + ln.indent, cy);
       cy += lineH;
     }
-    cy += 0.08;
+    cy += paraGap;
   }
-  return y + boxH + 0.3;
+  return y + boxH + 0.24;
 }
 
 function renderSingleNotice(doc, { ses, town, province, recipient, secretary, items, ms, noticeDateOverride, logo, isFirstNotice }) {
@@ -256,7 +263,7 @@ function renderSingleNotice(doc, { ses, town, province, recipient, secretary, it
   doc.setFontSize(17.5);
   doc.setTextColor(27, 38, 49);
   doc.text('NOTICE OF SESSION', PAGE_W / 2, y + 0.02, { align: 'center' });
-  y += 0.24;
+  y += 0.25;
 
   const numPrefix = 'Number ';
   const numVal = String(ses.session_no ?? '');
@@ -269,32 +276,32 @@ function renderSingleNotice(doc, { ses, town, province, recipient, secretary, it
   doc.setDrawColor(27, 38, 49);
   doc.setLineWidth(0.01);
   doc.line(numStartX + wPrefix, y + 0.025, numStartX + wPrefix + wVal, y + 0.025);
-  y += 0.5;
+  y += 0.44;
 
   // Notice Date
   const nDate = noticeDateOverride || (ses.notice_date || new Date().toISOString()).slice(0, 10);
   const formattedDate = new Date(`${nDate}T00:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
+  doc.setFontSize(BODY_SIZE);
   doc.text(formattedDate, MARGIN_L, y);
-  y += 0.26;
+  y += 0.28;
 
   // Addressee
   const posTitle = POSITION_LABEL[recipient?.position] || 'Sangguniang Bayan Member';
   doc.setFont('helvetica', 'bold');
   doc.text(formatHon(recipient?.full_name || 'Sangguniang Bayan Member'), MARGIN_L, y);
-  y += 0.17;
+  y += BODY_LH;
   doc.setFont('helvetica', 'normal');
   doc.text(posTitle, MARGIN_L, y);
-  y += 0.17;
+  y += BODY_LH;
   doc.text(`${town}, ${province}`, MARGIN_L, y);
-  y += 0.26;
+  y += 0.28;
 
   // Salutation
   const salutation = recipient?.salutation ? `${recipient.salutation}:` : "Ma'am/Sir:";
   doc.setFont('helvetica', 'bold');
   doc.text(salutation, MARGIN_L, y);
-  y += 0.24;
+  y += 0.26;
 
   // Opening body paragraph
   const sessionLabel = `${ordinal(ses.session_no)} ${String(ses.type || 'regular').replace(/_/g, ' ').toUpperCase()} SESSION`;
@@ -311,14 +318,14 @@ function renderSingleNotice(doc, { ses, town, province, recipient, secretary, it
     { text: ' at the ' },
     { text: venueStr, bold: true },
     { text: '.' },
-  ], { x: MARGIN_L, y, maxWidth: CONTENT_W, lineHeight: 0.18, fontSize: 10, ensureSpace });
+  ], { x: MARGIN_L, y, maxWidth: CONTENT_W, lineHeight: BODY_LH, fontSize: BODY_SIZE, ensureSpace });
 
-  y += 0.10;
-  y = ensureSpace(0.24, y);
+  y += 0.12;
+  y = ensureSpace(0.28, y);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
+  doc.setFontSize(BODY_SIZE);
   doc.text('The Order of Business is as follows:', MARGIN_L, y);
-  y += 0.24;
+  y += 0.26;
 
   // Order of Business
   const by = (k) => items.filter((i) => i.section === k);
@@ -329,29 +336,29 @@ function renderSingleNotice(doc, { ses, town, province, recipient, secretary, it
 
     if (x.group && x.group !== grp) {
       grp = x.group;
-      y = ensureSpace(0.22, y);
+      y = ensureSpace(0.45, y);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
+      doc.setFontSize(BODY_SIZE);
       doc.text(letterOf(x), MARGIN_L, y);
-      doc.text(x.group, MARGIN_L + 0.28, y);
-      y += 0.20;
+      doc.text(x.group, MARGIN_L + 0.3, y);
+      y += 0.24;
     }
 
     if (x.key === 'second_reading') {
-      y = ensureSpace(0.20, y);
+      y = ensureSpace(0.42, y);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
-      doc.text('2. Business for the Day', MARGIN_L + 0.28, y);
-      y += 0.19;
+      doc.setFontSize(BODY_SIZE);
+      doc.text('2. Business for the Day', MARGIN_L + 0.3, y);
+      y += 0.22;
     }
 
     if (x.group) {
-      const indent = x.key === 'second_reading' || x.key === 'third_reading' ? 0.56 : 0.28;
-      y = ensureSpace(0.20, y);
+      const indent = x.key === 'second_reading' || x.key === 'third_reading' ? 0.58 : 0.3;
+      y = ensureSpace(0.24, y);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
+      doc.setFontSize(BODY_SIZE);
       doc.text(`${x.num} ${x.label}`, MARGIN_L + indent, y);
-      y += 0.19;
+      y += 0.22;
 
       if (x.multi && list.length > 0) {
         const subIndent = indent + 0.24;
@@ -359,79 +366,82 @@ function renderSingleNotice(doc, { ses, town, province, recipient, secretary, it
           const item = list[idx];
           const label = `${String.fromCharCode(97 + idx)}.`;
           const txt = itemText(item, ms?.get(rid(item.measure)));
-          y = ensureSpace(0.18, y);
+          y = ensureSpace(ITEM_LH, y);
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(9.8);
+          doc.setFontSize(ITEM_SIZE);
           doc.text(label, MARGIN_L + subIndent, y);
           y = drawWrappedText(doc, txt, {
-            x: MARGIN_L + subIndent + 0.22,
+            x: MARGIN_L + subIndent + 0.24,
             y,
-            maxWidth: CONTENT_W - subIndent - 0.22,
-            lineHeight: 0.175,
-            fontSize: 9.8,
+            maxWidth: CONTENT_W - subIndent - 0.24,
+            lineHeight: ITEM_LH,
+            fontSize: ITEM_SIZE,
             ensureSpace,
           });
-          y += 0.04;
+          y += 0.08;
         }
+        y += 0.04;
       }
     } else {
       const title = x.multi ? x.label : (list[0]?.title || x.label);
-      y = ensureSpace(0.20, y);
+      y = ensureSpace(x.multi && list.length ? 0.42 : 0.24, y);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
+      doc.setFontSize(BODY_SIZE);
       doc.text(letterOf(x), MARGIN_L, y);
       y = drawWrappedText(doc, title, {
-        x: MARGIN_L + 0.28,
+        x: MARGIN_L + 0.3,
         y,
-        maxWidth: CONTENT_W - 0.28,
-        lineHeight: 0.18,
+        maxWidth: CONTENT_W - 0.3,
+        lineHeight: BODY_LH,
         style: 'bold',
-        fontSize: 10,
+        fontSize: BODY_SIZE,
         ensureSpace,
       });
-      y += 0.02;
+      y += 0.06;
 
       if (x.key === 'councilors_creed') {
-        y = drawCreedBox(doc, y + 0.03, ensureSpace);
+        y = drawCreedBox(doc, y + 0.04, ensureSpace);
       }
 
       if (x.multi && list.length > 0) {
+        y += 0.02;
         for (let idx = 0; idx < list.length; idx++) {
           const item = list[idx];
           const numTxt = `${idx + 1}.`;
           const txt = itemText(item, ms?.get(rid(item.measure)));
-          y = ensureSpace(0.18, y);
+          y = ensureSpace(ITEM_LH, y);
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(9.8);
-          doc.text(numTxt, MARGIN_L + 0.44, y);
+          doc.setFontSize(ITEM_SIZE);
+          doc.text(numTxt, MARGIN_L + 0.46, y);
           y = drawWrappedText(doc, txt, {
-            x: MARGIN_L + 0.66,
+            x: MARGIN_L + 0.7,
             y,
-            maxWidth: CONTENT_W - 0.66,
-            lineHeight: 0.175,
-            fontSize: 9.8,
+            maxWidth: CONTENT_W - 0.7,
+            lineHeight: ITEM_LH,
+            fontSize: ITEM_SIZE,
             ensureSpace,
           });
-          y += 0.05;
+          y += 0.09;
         }
+        y += 0.04;
       }
     }
   }
 
   // Closing + Signature kept together
-  y += 0.10;
-  y = ensureSpace(1.30, y);
+  y += 0.16;
+  y = ensureSpace(1.38, y);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
+  doc.setFontSize(BODY_SIZE);
   doc.text("Your honor's presence is highly enjoined.", MARGIN_L, y);
-  y += 0.24;
+  y += 0.26;
   doc.text('Very truly yours,', MARGIN_L, y);
-  y += 0.56;
+  y += 0.58;
 
   doc.setFont('helvetica', 'bold');
   doc.text((secretary?.full_name || 'Secretary to the Sanggunian').toUpperCase(), MARGIN_L, y);
-  y += 0.17;
+  y += BODY_LH;
   doc.setFont('helvetica', 'normal');
   doc.text('Secretary to the Sanggunian', MARGIN_L, y);
 
