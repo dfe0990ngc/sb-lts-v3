@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
@@ -15,6 +15,13 @@ import { buildDirectusSearchFilter } from '../lib/search';
 const nice = (s) => String(s).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 const norm = (f, v) => (v == null ? '' : f.type === 'date' ? String(v).slice(0, 10) : f.type === 'datetime-local' ? String(v).slice(0, 16) : f.type === 'rel' ? v.id ?? v : v);
 const rid = (x) => x?.id ?? x;
+const relLabelOf = (f, x) => {
+  if (!x || typeof x !== 'object') return null;
+  if (f.rel.collection === 'directus_users') {
+    return x[f.rel.label] || [x.first_name, x.last_name].filter(Boolean).join(' ') || x.email || null;
+  }
+  return x[f.rel.label] ?? null;
+};
 
 function ImagePicker({ id, value, required, onChange }) {
   const [preview, setPreview] = useState('');
@@ -159,10 +166,22 @@ export default function CrudPage({ cfg, parent }) {
     return scope;
   }, [cfg.searchFields, dq, scope]);
 
+  const visibleRelFields = useMemo(() => fields.filter((f) => f.type === 'rel' && f.list !== false), [fields]);
+  const rowFields = useMemo(() => {
+    if (!visibleRelFields.length) return undefined;
+    const extra = visibleRelFields.flatMap((f) => (
+      f.rel.collection === 'directus_users'
+        ? [`${f.key}.id`, `${f.key}.${f.rel.label}`, `${f.key}.last_name`, `${f.key}.email`]
+        : [`${f.key}.id`, `${f.key}.${f.rel.label}`]
+    ));
+    return ['*', ...extra].join(',');
+  }, [visibleRelFields]);
+
   const rows = useQuery({
-    queryKey: ['crud', cfg.collection, effectiveFilter ?? null, !cfg.searchFields?.length ? dq : '', page, size, sort ?? null],
+    queryKey: ['crud', cfg.collection, effectiveFilter ?? null, !cfg.searchFields?.length ? dq : '', page, size, sort ?? null, rowFields ?? null],
     placeholderData: keepPreviousData,
     queryFn: () => api.items(cfg.collection, {
+      ...(rowFields && { fields: rowFields }),
       filter: effectiveFilter,
       sort,
       search: !cfg.searchFields?.length && dq ? dq : undefined,
@@ -182,19 +201,50 @@ export default function CrudPage({ cfg, parent }) {
     queryFn: () => cfg.enrich(list),
   });
 
-  const relFields = useMemo(() => fields.filter((f) => f.type === 'rel'), [fields]);
-  const labels = useQueries({
-    queries: relFields.map((f) => {
-      const ids = [...new Set(list.map((r) => rid(r[f.key])).filter(Boolean))].sort();
+  const relCacheRef = useRef(new Map());
+  list.forEach((r) => {
+    visibleRelFields.forEach((f) => {
+      const val = r[f.key];
+      const id = rid(val);
+      const lbl = relLabelOf(f, val);
+      if (id && lbl != null && lbl !== '') {
+        relCacheRef.current.set(`${f.rel.collection}:${f.rel.label}:${id}`, String(lbl));
+      }
+    });
+  });
+
+  const labelQueries = useQueries({
+    queries: visibleRelFields.map((f) => {
+      const ids = [...new Set(
+        list
+          .filter((r) => {
+            const val = r[f.key];
+            const id = rid(val);
+            return id && relLabelOf(f, val) == null;
+          })
+          .map((r) => rid(r[f.key]))
+          .filter(Boolean)
+      )].sort();
+      const qFields = f.rel.collection === 'directus_users' ? `id,${f.rel.label},last_name,email` : `id,${f.rel.label}`;
       return {
         queryKey: ['rel-labels', f.rel.collection, f.rel.label, ids.join(',')],
         enabled: ids.length > 0,
+        placeholderData: keepPreviousData,
         staleTime: 60_000,
-        queryFn: () => api.items(f.rel.collection, { filter: { id: { _in: ids } }, fields: `id,${f.rel.label}`, limit: -1 }),
-        select: (r) => new Map(r.data.map((x) => [x.id, x[f.rel.label]])),
+        queryFn: () => api.items(f.rel.collection, { filter: { id: { _in: ids } }, fields: qFields, limit: -1 }),
+        select: (r) => new Map(r.data.map((x) => [x.id, relLabelOf(f, x)])),
       };
     }),
-    combine: (rs) => rs.map((r) => r.data),
+  });
+
+  labelQueries.forEach((q, idx) => {
+    const f = visibleRelFields[idx];
+    if (!f || !q.data) return;
+    q.data.forEach((lbl, id) => {
+      if (lbl != null && lbl !== '') {
+        relCacheRef.current.set(`${f.rel.collection}:${f.rel.label}:${id}`, String(lbl));
+      }
+    });
   });
 
   const options = useMemo(() => Object.fromEntries(fields.filter((f) => f.type === 'select').map((f) => [f.key, f.options.map((o) => ({ value: o, label: nice(o) }))])), [fields]);
@@ -203,6 +253,7 @@ export default function CrudPage({ cfg, parent }) {
   const [view, setView] = useState(null);
 
   const done = () => {
+    relCacheRef.current.clear();
     ['crud', 'crud-enrich', 'insight', 'documents', 'measures', 'measure', 'history', 'live', 'dash', 'rel-all', 'rel-count', 'rel-search', 'rel-labels'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     setForm(null);
     setDel(null);
@@ -246,6 +297,9 @@ export default function CrudPage({ cfg, parent }) {
 
   const isMovement = cfg.collection === 'lt_document_movements';
 
+  const labelMaps = useMemo(() => labelQueries.map((q) => q.data), [labelQueries]);
+  const labelLoading = useMemo(() => labelQueries.map((q) => q.isLoading), [labelQueries]);
+
   const columns = useMemo(() => {
     const cols = fields.filter((f) => f.list !== false).map((f, i) => ({
       id: f.key,
@@ -254,8 +308,18 @@ export default function CrudPage({ cfg, parent }) {
         const x = r[f.key];
         if (f.type === 'checkbox') return x ? 'Yes' : 'No';
         if (x == null || x === '') return '';
-        return f.type === 'rel' ? labels[relFields.indexOf(f)]?.get(rid(x)) ?? ''
-          : f.type === 'select' ? nice(x)
+        if (f.type === 'rel') {
+          const inline = relLabelOf(f, x);
+          if (inline != null && inline !== '') return String(inline);
+          const relIdx = visibleRelFields.indexOf(f);
+          const id = rid(x);
+          const fromMap = relIdx >= 0 ? labelMaps[relIdx]?.get(id) : null;
+          if (fromMap != null && fromMap !== '') return String(fromMap);
+          const cached = id ? relCacheRef.current.get(`${f.rel.collection}:${f.rel.label}:${id}`) : null;
+          if (cached != null && cached !== '') return cached;
+          return relIdx >= 0 && labelLoading[relIdx] ? '…' : '';
+        }
+        return f.type === 'select' ? nice(x)
           : f.type === 'date' || f.type === 'datetime-local' ? fmt(x)
           : f.type === 'file' ? 'PDF'
           : String(x);
@@ -265,7 +329,7 @@ export default function CrudPage({ cfg, parent }) {
         cell: ({ row, getValue }) => (
           <Link to={`${cfg.path}/${row.original.id}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             {cfg.collection === 'lt_members' && <MemberAvatar member={row.original} size="sm" />}
-            <span>{getValue()}</span>
+            <span>{getValue() || '—'}</span>
           </Link>
         ),
       }),
@@ -296,7 +360,7 @@ export default function CrudPage({ cfg, parent }) {
       });
     }
     return cols;
-  }, [cfg, fields, labels, relFields, canU, canD, edit, ask, show, user, role, isMovement, markReceived]);
+  }, [cfg, fields, labelMaps, labelLoading, visibleRelFields, canU, canD, edit, ask, show, user, role, isMovement, markReceived]);
 
   const table = useReactTable({
     data: list,
@@ -373,7 +437,7 @@ export default function CrudPage({ cfg, parent }) {
                   <tr key={r.id}>
                     {r.getVisibleCells().map((c) => (
                       <td key={c.id} data-label={c.column.columnDef.header}>
-                        {flexRender(c.column.columnDef.cell ?? ((x) => x.getValue()), c.getContext())}
+                        {flexRender(c.column.columnDef.cell ?? ((x) => { const val = x.getValue(); return val === '' || val == null ? '—' : val; }), c.getContext())}
                       </td>
                     ))}
                   </tr>

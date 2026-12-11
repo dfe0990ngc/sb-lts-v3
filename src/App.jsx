@@ -37,14 +37,14 @@ export default function App() {
         />
         <Route element={<RequireAuth><Layout /></RequireAuth>}>
           <Route index element={<Dashboard />} />
-          <Route path="measures" element={<Tracker />} />
-          <Route path="ordinances" element={<Tracker type="ordinance" />} />
-          <Route path="resolutions" element={<Tracker type="resolution" />} />
+          <Route path="measures" element={<Tracker key="all" />} />
+          <Route path="ordinances" element={<Tracker key="ordinance" type="ordinance" />} />
+          <Route path="resolutions" element={<Tracker key="resolution" type="resolution" />} />
           <Route path="measures/:id" element={<MeasureDetail />} />
           <Route path="documents" element={<Documents />} />
           <Route path="search" element={<GlobalSearch />} />
           <Route path="assistant" element={<Assistant />} />
-          {RESOURCES.map((r) => <Route key={r.path} path={r.path.slice(1)} element={<RequireRole roles={r.roles.view}><CrudPage cfg={r} /></RequireRole>} />)}
+          {RESOURCES.map((r) => <Route key={r.path} path={r.path.slice(1)} element={<RequireRole roles={r.roles.view}><CrudPage key={r.path} cfg={r} /></RequireRole>} />)}
           <Route path="calendar" element={<Calendar />} />
           {RESOURCES.filter((r) => r.parts).map((r) => <Route key={r.path} path={`${r.path.slice(1)}/:id`} element={<RequireRole roles={r.roles.view}><Parts res={r} /></RequireRole>} />)}
           <Route path="sessions/:id/notice" element={<NoticePage />} />

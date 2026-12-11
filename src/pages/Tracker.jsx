@@ -21,32 +21,33 @@ const CUR_YEAR = new Date().getFullYear();
 const YEARS = [CUR_YEAR, CUR_YEAR - 1, CUR_YEAR - 2, CUR_YEAR - 3, CUR_YEAR - 4];
 
 const columns = [
-  { accessorKey: 'reference_no', header: 'Ref #', cell: ({ row }) => <Link to={`/measures/${row.original.id}`}>{row.original.reference_no}</Link> },
+  { accessorKey: 'reference_no', header: 'Ref #', cell: ({ row }) => <Link to={`/measures/${row.original.id}`}>{row.original.reference_no || '—'}</Link> },
   {
     accessorKey: 'title',
     header: 'Title',
     cell: ({ row }) => (
       <Link to={`/measures/${row.original.id}`} style={{ color: 'var(--ink)', fontWeight: 550 }}>
-        {row.original.title}
+        {row.original.title || '—'}
       </Link>
     ),
   },
-  { accessorKey: 'type', header: 'Type', cell: ({ getValue }) => <span className={`type-label ${getValue()}`}>{getValue()}</span> },
+  { accessorKey: 'type', header: 'Type', cell: ({ getValue }) => (getValue() ? <span className={`type-label ${getValue()}`}>{getValue()}</span> : '—') },
   {
     id: 'author',
     header: 'Author',
     enableSorting: false,
-    accessorFn: (r) => r.author?.full_name ?? '',
-    cell: ({ row }) => (
-      row.original.author ? (
+    accessorFn: (r) => (typeof r.author === 'object' ? r.author?.full_name : '') ?? '',
+    cell: ({ row }) => {
+      const a = row.original.author;
+      return a && typeof a === 'object' && a.full_name ? (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-          <MemberAvatar member={row.original.author} size="sm" />
-          <span>{row.original.author.full_name}</span>
+          <MemberAvatar member={a} size="sm" />
+          <span>{a.full_name}</span>
         </span>
-      ) : '—'
-    ),
+      ) : '—';
+    },
   },
-  { accessorKey: 'status', header: 'Status', cell: ({ getValue }) => <StatusBadge code={getValue()} /> },
+  { accessorKey: 'status', header: 'Status', cell: ({ getValue }) => (getValue() ? <StatusBadge code={getValue()} /> : '—') },
   { accessorKey: 'date_filed', header: 'Filed', cell: ({ getValue }) => fmt(getValue()) },
 ];
 
