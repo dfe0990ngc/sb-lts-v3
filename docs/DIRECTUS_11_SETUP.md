@@ -23,6 +23,12 @@ docker compose up -d --build
 
 For development sample data inside Docker, set `SEED_MODE=dev` in `.env` before starting.
 
+### Live Frontend Dev Mode (Auto-Preview on `http://localhost:3000`)
+To edit React files and preview changes live while using the Dockerized Directus + PostgreSQL backend:
+1. Set `VITE_USE_MOCK=false`, `VITE_DIRECTUS_URL=http://localhost:8055` (or your `APP_PORT`), `CORS_ENABLED=true`, `CORS_ORIGIN=http://localhost:3000`, and `CORS_CREDENTIALS=true` in `.env`.
+2. Ensure Docker is up (`docker compose up -d`) so the container picks up the CORS env vars.
+3. Run `npm run dev` and open `http://localhost:3000`.
+
 ---
 
 ## 1. Standalone Prerequisites
