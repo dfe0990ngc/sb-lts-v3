@@ -12,7 +12,10 @@ export const useDocuments = ({ measure, search, limit = -1, filter } = {}) => us
   queryFn: () => api.items('lt_documents', { fields: 'id,title,doc_type,confidentiality,status,version_no,document_date,file,measure,session,committee,physical_location', filter: { ...(measure && { measure: { _eq: measure } }), ...filter }, search: search || undefined, limit }),
   select: pick, placeholderData: keepPreviousData });
 export const useTasks = (enabled = true) => useQuery({ enabled, queryKey: ['tasks'], queryFn: () => api.items('lt_tasks', { filter: { status: { _eq: 'open' } }, limit: -1 }), select: pick });
-export const useNotifications = () => useQuery({ queryKey: ['notifications'], queryFn: api.notifications, select: pick, refetchInterval: POLL_MS, refetchIntervalInBackground: false, refetchOnWindowFocus: true });
+export const useNotifications = () => {
+  const { user } = useAuth();
+  return useQuery({ enabled: !!user?.id, queryKey: ['notifications', user?.id], queryFn: () => api.notifications(user.id), select: pick, refetchInterval: POLL_MS, refetchIntervalInBackground: false, refetchOnWindowFocus: true });
+};
 export const useUsers = () => useQuery({ queryKey: ['users'], queryFn: api.users, select: pick });
 export const useRoles = () => useQuery({ queryKey: ['roles'], queryFn: api.roles, select: pick, staleTime: Infinity });
 
@@ -31,12 +34,14 @@ export function useCreateUser() {
 }
 export function useMarkRead() {
   const qc = useQueryClient();
+  const { user } = useAuth();
+  const queryKey = ['notifications', user?.id];
   return useMutation({
     mutationFn: api.markRead,
     onMutate: async (id) => {
-      await qc.cancelQueries({ queryKey: ['notifications'] });
-      const previous = qc.getQueryData(['notifications']);
-      qc.setQueryData(['notifications'], (current) => {
+      await qc.cancelQueries({ queryKey });
+      const previous = qc.getQueryData(queryKey);
+      qc.setQueryData(queryKey, (current) => {
         if (!current) return current;
         if (Array.isArray(current)) return current.filter((notification) => notification.id !== id);
         if (Array.isArray(current.data)) {
@@ -47,9 +52,9 @@ export function useMarkRead() {
       return { previous };
     },
     onError: (_error, _id, context) => {
-      if (context?.previous) qc.setQueryData(['notifications'], context.previous);
+      if (context?.previous) qc.setQueryData(queryKey, context.previous);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+    onSettled: () => qc.invalidateQueries({ queryKey }),
   });
 }
 export const useAsk = () => useMutation({ mutationFn: api.ask, select: pick });
