@@ -350,6 +350,12 @@ export default function MeasureDetail() {
               <span className="kicker">Next expected step</span>
               <h3>{isFinal(m.status) ? 'Workflow complete' : info?.next}</h3>
               {!isFinal(m.status) && <p className="muted small">Handled by {info?.who}</p>}
+              {m.status === 'deferred' && (
+                <p className="workflow-note">
+                  <CircleAlert size={16} />
+                  <span>This is not a new filing. Reconsideration must be moved and approved under the Sangguniang Bayan rules, normally within the applicable session/time limits, and recorded in the minutes and agenda.</span>
+                </p>
+              )}
               {canFwd && (
                 <>
                   {fwdBlock[0] && (

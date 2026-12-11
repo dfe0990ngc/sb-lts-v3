@@ -69,13 +69,17 @@ export const MOVEMENT_TARGET = {
   archived: 'Records & Archives Unit',
 };
 
-const FINAL = new Set(['archived', 'withdrawn', 'disapproved', 'vetoed', 'deferred']);
+const FINAL = new Set(['archived', 'withdrawn', 'disapproved', 'vetoed']);
 const REMARKS = new Set(['returned', 'deferred', 'withdrawn', 'disapproved', 'vetoed']);
 export const needsRemarks = (to) => REMARKS.has(to);
 export const isFinal = (s) => FINAL.has(s);
 export const isStaff = (role) => role === 'administrator' || role === 'secretariat';
 
 export function nextSteps(m) {
+  if (m.status === 'deferred') {
+    const restore = m.deferred_from_status;
+    return restore && (PATH[m.type] || RES).includes(restore) ? [restore] : ['calendared'];
+  }
   if (FINAL.has(m.status)) return [];
   const p = PATH[m.type] || RES;
   const i = p.indexOf(m.status);
@@ -94,6 +98,7 @@ export function nextSteps(m) {
 export function canAdvance(role, userId, m, to) {
   if (isStaff(role)) return true;
   if (role === 'committee_chair' && to === 'committee_report') return true;
+  if (role === 'presiding_officer' && m.status === 'deferred') return true;
   if (role === 'presiding_officer') return ['approved', 'adopted', 'disapproved', 'signed'].includes(to);
   if (isMember(role) && m.author?.user === userId) {
     return (['draft', 'returned'].includes(m.status) && to === 'filed') ||
@@ -150,5 +155,5 @@ export const HINT = {
   sp_review: { next: 'Under 30-day Sangguniang Panlalawigan review. Record SP validation or proceed to posting/publication.', who: 'the Sangguniang Panlalawigan & Secretariat' },
   published: { next: 'Post and publish it, then record the effectivity date.', who: 'the Secretariat' },
   effective: { next: 'Archive it once everything is complete.', who: 'the Secretariat' },
-  deferred: { next: 'Deferred. No further steps unless it is re-filed.', who: 'the Secretariat' },
+  deferred: { next: 'Deferred pending reconsideration. Restore the measure to the stage where it was deferred and act on the motion under the Council rules.', who: 'the Presiding Officer and Secretariat' },
 };

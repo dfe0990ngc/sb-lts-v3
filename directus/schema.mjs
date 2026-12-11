@@ -116,6 +116,8 @@ const COLLECTIONS = [
       txt('summary'),
       m2o('author'),
       str('status', { required: true, default: 'draft', max: 64 }),
+      str('deferred_from_status', { max: 64 }),
+      dt('date_deferred', 'date'),
       str('priority', { default: 'normal' }),
       dt('date_filed', 'date'),
       dt('target_date', 'date'),

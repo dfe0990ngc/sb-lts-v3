@@ -170,6 +170,12 @@ export default function LiveSession() {
       let curM = meas;
       let transitioned = false;
 
+      if (curM.status === 'deferred' && !['deferred', 'withdrawn'].includes(result)) {
+        const restoredStatus = curM.deferred_from_status || 'calendared';
+        [curM, transitioned] = await advanceStep(curM, restoredStatus, rem || `Motion to reconsider approved in Session ${ses.session_no}`);
+        if (transitioned) msg = `${curM.reference_no} reconsidered and restored to ${nice(restoredStatus)}.`;
+      }
+
       if (['deferred', 'withdrawn'].includes(result)) {
         [curM, transitioned] = await advanceStep(curM, result, rem || `Marked ${nice(result)} in Session ${ses.session_no}`);
         if (transitioned) msg = `${curM.reference_no} marked ${nice(result)}.`;

@@ -203,10 +203,10 @@ export default function NoticePage() {
         <Link className="back-link" style={{ margin: 0 }} to={`/sessions/${id}`}>
           <ArrowLeft size={15} /> Back to session
         </Link>
-        <div className="row" style={{ flexWrap: 'wrap' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>
+        <div className="row notice-controls">
+          <label className="notice-member-field">
             <Users size={14} />
-            <select aria-label="Select member notice" value={target} onChange={(e) => setTarget(e.target.value)} style={{ width: 'auto', minHeight: 36 }}>
+            <select aria-label="Select member notice" value={target} onChange={(e) => setTarget(e.target.value)}>
               <option value="all">All active members ({recipients.length} notices)</option>
               {recipients.map((m) => (
                 <option key={m.id} value={m.id}>{m.full_name} ({POSITION_LABEL[m.position] || 'Member'})</option>

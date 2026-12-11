@@ -34,6 +34,7 @@ const DATES = {
   sp_review: 'date_sp_transmitted',
   published: 'date_posted',
   effective: 'date_effective',
+  deferred: 'date_deferred',
 };
 const PREFIX = { ordinance: 'ORD', resolution: 'RES', proposal: 'PRO' };
 const addDays = (d, n) => new Date(new Date(d).getTime() + n * 864e5).toISOString().slice(0, 10);
@@ -113,6 +114,8 @@ export const api = {
       status: to,
       ...(DATES[to] ? { [DATES[to]]: today } : {}),
       ...(to === 'sp_review' ? { sp_review_due: addDays(today, 30) } : {}),
+      ...(to === 'deferred' ? { deferred_from_status: m.status } : {}),
+      ...(m.status === 'deferred' ? { deferred_from_status: null, date_deferred: null } : {}),
       ...(spFields || {}),
     };
     const updated = await http('PATCH', `/items/lt_measures/${m.id}`, { body: patch });
