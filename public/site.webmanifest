@@ -1,0 +1,28 @@
+{
+  "name": "SB Legislative Tracking System",
+  "short_name": "SB LTS",
+  "description": "Smart legislative tracking for the Sangguniang Bayan.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#e8fbfa",
+  "theme_color": "#e8fbfa",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/maskable-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
