@@ -95,6 +95,8 @@ const db = {
   ],
 };
 
+db.notifications = db.notifications.flatMap((notification) => db.users.map((user) => ({ ...notification, id: `${notification.id}-${user.id}`, recipient: user.id })));
+
 for (let i = 1; i <= 55; i++) {
   db.documents.push({ id: `h${i}`, title: `Historical Ordinance No. ${100 + i}`, doc_type: 'other', confidentiality: 'public', status: 'final', version_no: 1, file: 'f1', document_date: '1998-06-15', extracted_text: 'Historical record digitized from the archive.' });
 }
@@ -260,9 +262,14 @@ export async function mockRequest(method, path, { body, params } = {}) {
   if (root === 'files') return { data: { id: uid() } };
   if (root === 'roles') return { data: roles };
   if (root === 'notifications') {
-    if (method === 'PATCH') { Object.assign(db.notifications.find((n) => n.id === a) || {}, body); return { data: null }; }
+    if (method === 'PATCH') {
+      const notification = db.notifications.find((n) => n.id === a && n.recipient === u.id);
+      if (!notification) throw err('Not found', 404);
+      Object.assign(notification, body);
+      return { data: null };
+    }
     if (method === 'POST') { db.notifications.unshift({ id: uid(), status: 'inbox', timestamp: new Date().toISOString(), ...body }); return { data: null }; }
-    return { data: db.notifications.filter((n) => n.status === 'inbox') };
+    return { data: db.notifications.filter((n) => n.recipient === u.id && n.status === 'inbox') };
   }
   if (root === 'lt-ask') {
     const hits = db.documents.filter((d) => matchesAllKeywords(d, body.question));
