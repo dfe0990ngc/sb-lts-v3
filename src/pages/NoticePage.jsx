@@ -1,10 +1,11 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Printer, Users } from 'lucide-react';
+import { ArrowLeft, Download, FileText, Printer, Users } from 'lucide-react';
 import { api } from '../api/client';
-import { Loading } from '../components/ui';
-import { CREED, POSITION_LABEL, SECTIONS, itemText, letterOf, noticeTime, ordinal, rid, sortItems, weekdayDate } from '../lib/agendaSections';
+import { Dialog, ErrorMsg, Loading } from '../components/ui';
+import { CREED, POSITION_LABEL, SECTIONS, itemText, noticeTime, ordinal, rid, sortItems, weekdayDate } from '../lib/agendaSections';
+import { generateNoticePdf } from '../lib/noticePdf';
 
 const stripHon = (n = '') => n.replace(/^hon\.?\s*/i, '').trim();
 const formatHon = (n = '') => {
@@ -15,7 +16,6 @@ const formatHon = (n = '') => {
 function SingleNotice({ ses, cfg, town, province, recipient, secretary, items, ms, noticeDateOverride }) {
   const by = (k) => items.filter((i) => i.section === k);
   const line = (i) => <li key={i.id}>{itemText(i, ms?.get(rid(i.measure)))}</li>;
-  let grp = null;
   const nDate = noticeDateOverride || (ses.notice_date || new Date().toISOString()).slice(0, 10);
   const formattedDate = new Date(`${nDate}T00:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   const salutation = recipient?.salutation ? `${recipient.salutation}:` : "Ma'am/Sir:";
@@ -55,33 +55,52 @@ function SingleNotice({ ses, cfg, town, province, recipient, secretary, items, m
 
       <p>The Order of Business is as follows:</p>
 
-      <ol className="ob">
-        {SECTIONS.map((x) => {
-          const out = [];
+      <ol className="ob letter-list">
+        {SECTIONS.reduce((acc, x) => {
           const list = by(x.key);
-          if (x.group && x.group !== grp) {
-            grp = x.group;
-            out.push(<li key={`g${x.group}`} className="ob-h"><b>{letterOf(x)})</b> <b>{x.group}</b></li>);
+          if (x.group) {
+            let groupObj = acc.find((item) => item.group === x.group);
+            if (!groupObj) {
+              groupObj = { group: x.group, items: [] };
+              acc.push(groupObj);
+            }
+            groupObj.items.push({ x, list });
+          } else {
+            acc.push({ x, list });
           }
-          if (x.key === 'second_reading') out.push(<li key="bfd" className="ob-n"><b>2. Business for the Day</b></li>);
-          const lead = x.group
-            ? <span className={x.key === 'second_reading' || x.key === 'third_reading' ? 'ob-n' : ''}><b>{x.num}</b> <b>{x.label}</b></span>
-            : <><b>{letterOf(x)})</b> <b>{x.multi ? x.label : (list[0]?.title || x.label)}</b></>;
-          out.push(
-            <Fragment key={x.key}>
-              <li className={x.group ? 'ob-n' : ''}>
-                {lead}
-                {x.multi && list.length > 0 && <ol className={x.group ? 'alpha' : ''}>{list.map(line)}</ol>}
-                {x.key === 'councilors_creed' && (
-                  <div className="creed">
-                    <h4>THE COUNCILOR'S CREED</h4>
-                    {CREED.map((c) => <p key={c}>{c}</p>)}
-                  </div>
-                )}
+          return acc;
+        }, []).map((entry) => {
+          if (entry.group) {
+            return (
+              <li key={`g${entry.group}`} className="ob-h">
+                <b>{entry.group}</b>
+                <ol className="ob-sub">
+                  {entry.items.map(({ x, list }) => (
+                    <Fragment key={x.key}>
+                      {x.key === 'second_reading' && <li><b>2. Business for the Day</b></li>}
+                      <li className={x.key === 'second_reading' || x.key === 'third_reading' ? 'ob-n' : ''}>
+                        <b>{x.num}</b> <b>{x.label}</b>
+                        {x.multi && list.length > 0 && <ol className="alpha">{list.map(line)}</ol>}
+                      </li>
+                    </Fragment>
+                  ))}
+                </ol>
               </li>
-            </Fragment>
+            );
+          }
+          const { x, list } = entry;
+          return (
+            <li key={x.key}>
+              <b>{x.multi ? x.label : (list[0]?.title || x.label)}</b>
+              {x.multi && list.length > 0 && <ol>{list.map(line)}</ol>}
+              {x.key === 'councilors_creed' && (
+                <div className="creed">
+                  <h4>THE COUNCILOR'S CREED</h4>
+                  {CREED.map((c) => <p key={c}>{c}</p>)}
+                </div>
+              )}
+            </li>
           );
-          return out;
         })}
       </ol>
 
@@ -105,6 +124,13 @@ export default function NoticePage() {
   const { id } = useParams();
   const [target, setTarget] = useState('all');
   const [dateOver, setDateOver] = useState('');
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfPreview, setPdfPreview] = useState(null);
+  const [pdfErr, setPdfErr] = useState(null);
+
+  useEffect(() => () => {
+    if (pdfPreview?.url) URL.revokeObjectURL(pdfPreview.url);
+  }, [pdfPreview]);
 
   const [s, a, st, mem] = useQueries({
     queries: [
@@ -143,6 +169,34 @@ export default function NoticePage() {
     ? (recipients.length ? recipients : [{ id: 'default', full_name: 'Sangguniang Bayan Member', position: 'member' }])
     : recipients.filter((r) => r.id === target);
 
+  const buildPdf = async (mode) => {
+    setPdfBusy(true);
+    setPdfErr(null);
+    try {
+      const { doc, filename } = await generateNoticePdf({
+        ses,
+        town,
+        province,
+        recipients: shownRecipients,
+        secretary,
+        items,
+        ms,
+        noticeDateOverride: dateOver,
+      });
+      if (mode === 'download') {
+        doc.save(filename);
+      } else {
+        const blob = doc.output('blob');
+        const url = URL.createObjectURL(blob);
+        setPdfPreview({ url, filename });
+      }
+    } catch (err) {
+      setPdfErr(err instanceof Error ? err : new Error('Failed to generate Folio PDF.'));
+    } finally {
+      setPdfBusy(false);
+    }
+  };
+
   return (
     <>
       <div className="no-print notice-toolbar">
@@ -163,11 +217,19 @@ export default function NoticePage() {
             <span className="small muted">Notice date:</span>
             <input type="date" value={dateOver || (ses.notice_date || '').slice(0, 10)} onChange={(e) => setDateOver(e.target.value)} style={{ width: 'auto', minHeight: 36 }} />
           </label>
-          <button className="btn" onClick={() => window.print()}>
-            <Printer size={15} /> {target === 'all' ? `Print all (${shownRecipients.length})` : 'Print / Save as PDF'}
+          <span className="small muted">Folio (8.5&Prime; × 13&Prime;)</span>
+          <button className="btn" disabled={pdfBusy} onClick={() => buildPdf('preview')}>
+            <FileText size={15} /> {pdfBusy ? 'Building PDF…' : target === 'all' ? `Preview / Print PDF (${shownRecipients.length})` : 'Preview / Print PDF'}
+          </button>
+          <button className="btn ghost" disabled={pdfBusy} onClick={() => buildPdf('download')}>
+            <Download size={15} /> Download PDF
+          </button>
+          <button className="btn ghost" onClick={() => window.print()} title="Browser HTML print">
+            <Printer size={15} /> Print HTML
           </button>
         </div>
       </div>
+      <ErrorMsg error={pdfErr} />
 
       <div className="notice-stack">
         {shownRecipients.map((recipient) => (
@@ -185,6 +247,26 @@ export default function NoticePage() {
           />
         ))}
       </div>
+      <Dialog
+        open={!!pdfPreview}
+        onClose={() => setPdfPreview(null)}
+        title="Notice of Session — Folio PDF (8.5&Prime; × 13&Prime;)"
+        subtitle="Includes repeating letterhead, Folio margins, and per-page footer pagination. Use the PDF viewer print or download button."
+        wide
+      >
+        {pdfPreview && (
+          <>
+            <div className="pdf">
+              <iframe title="Notice of Session Folio PDF" src={pdfPreview.url} style={{ height: '72dvh' }} />
+            </div>
+            <div className="row end" style={{ marginTop: 12 }}>
+              <a className="btn" href={pdfPreview.url} download={pdfPreview.filename}>
+                <Download size={15} /> Download {pdfPreview.filename}
+              </a>
+            </div>
+          </>
+        )}
+      </Dialog>
     </>
   );
 }
