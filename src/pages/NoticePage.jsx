@@ -257,7 +257,7 @@ export default function NoticePage() {
         {pdfPreview && (
           <>
             <div className="pdf">
-              <iframe title="Notice of Session Folio PDF" src={pdfPreview.url} style={{ height: '72dvh' }} />
+              <iframe title="Notice of Session Folio PDF" src={pdfPreview.url} />
             </div>
             <div className="row end" style={{ marginTop: 12 }}>
               <a className="btn" href={pdfPreview.url} download={pdfPreview.filename}>
