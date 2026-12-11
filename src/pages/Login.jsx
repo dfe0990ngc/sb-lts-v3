@@ -16,17 +16,10 @@ export default function Login() {
       <div className="login-bg" aria-hidden="true">
         <img src="/assets/aistudio/sb-building.webp" alt="" />
       </div>
-      <form className="card login-card" onSubmit={submit}>
-        <div className="brand-row" style={{ padding: 0 }}>
-          <div className="brand-mark" style={{ background: 'var(--green)', color: '#fff' }}>
-            <Landmark size={18} />
-          </div>
-          <div>
-            <strong>SB Legislative</strong>
-            <small style={{ color: 'var(--muted)' }}>Tracking system</small>
-          </div>
+      <form className="card login-card" onSubmit={submit} style={{ paddingBottom: '2rem' }}>
+        <div className="brand-row" style={{ padding: 0, marginBottom: 0, justifyContent: 'center', display: 'flex', alignItems: 'center' }}>
+          <img src="/icon-512.png" alt="SB Logo" width="140" height="140" style={{ textAlign: 'center', borderRadius: '50%', dropShadow: '0 2px 4px rgba(0,0,0,.1)' }} />
         </div>
-        <h1>Sign in</h1>
         <label>
           Email
           <input type="email" autoComplete="username" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />

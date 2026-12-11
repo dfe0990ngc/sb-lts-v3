@@ -48,7 +48,7 @@ export default function Layout() {
     <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
       <aside id="sidebar" className={open ? 'side open' : 'side'}>
-        <div className="brand-row"><div className="brand-mark"><Landmark size={18} /></div><div><strong>SB <span>Legislative</span></strong><small>Sangguniang Bayan</small></div></div>
+        <div className="brand-row"><img src="/icon-192.png" alt="SB Logo" width="48" height="48" /><div><strong>SMART-SB</strong><small>Santa Cruz, Davao del Sur</small></div></div>
         <div className="role-card"><span className="avatar">{initials}</span><div><small>Signed in as</small><strong>{user.role?.name}</strong></div></div>
         <Nav role={role} />
         <div className="side-foot"><span className="sync-dot" />{USE_MOCK ? 'Demo data' : 'Connected to Directus'}</div>
