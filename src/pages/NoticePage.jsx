@@ -224,9 +224,9 @@ export default function NoticePage() {
           <button className="btn ghost" disabled={pdfBusy} onClick={() => buildPdf('download')}>
             <Download size={15} /> Download PDF
           </button>
-          <button className="btn ghost" onClick={() => window.print()} title="Browser HTML print">
+          {/* <button className="btn ghost" onClick={() => window.print()} title="Browser HTML print">
             <Printer size={15} /> Print HTML
-          </button>
+          </button> */}
         </div>
       </div>
       <ErrorMsg error={pdfErr} />

@@ -89,7 +89,7 @@ function drawHeader(doc, { town, province, logo }) {
   doc.line(MARGIN_L, ruleY + 0.04, PAGE_W - MARGIN_R, ruleY + 0.04);
 
   doc.setTextColor(27, 38, 49);
-  return ruleY + 0.24;
+  return ruleY + 0.3;
 }
 
 function drawRichParagraph(doc, runs, { x, y, maxWidth, lineHeight, fontSize = 10, ensureSpace }) {
@@ -232,7 +232,7 @@ function drawCreedBox(doc, y, ensureSpace) {
     }
     cy += 0.08;
   }
-  return y + boxH + 0.14;
+  return y + boxH + 0.3;
 }
 
 function renderSingleNotice(doc, { ses, town, province, recipient, secretary, items, ms, noticeDateOverride, logo, isFirstNotice }) {
@@ -269,7 +269,7 @@ function renderSingleNotice(doc, { ses, town, province, recipient, secretary, it
   doc.setDrawColor(27, 38, 49);
   doc.setLineWidth(0.01);
   doc.line(numStartX + wPrefix, y + 0.025, numStartX + wPrefix + wVal, y + 0.025);
-  y += 0.30;
+  y += 0.5;
 
   // Notice Date
   const nDate = noticeDateOverride || (ses.notice_date || new Date().toISOString()).slice(0, 10);
