@@ -1,4 +1,4 @@
-const envUrl = import.meta.env.VITE_DIRECTUS_URL;
+const envUrl = (import.meta.env.VITE_DIRECTUS_URL || '').trim();
 const isLocalTarget = !envUrl || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/i.test(envUrl);
 export const API_URL = import.meta.env.DEV && isLocalTarget
   ? ''
