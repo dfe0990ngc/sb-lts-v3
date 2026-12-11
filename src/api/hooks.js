@@ -31,7 +31,26 @@ export function useCreateUser() {
 }
 export function useMarkRead() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: api.markRead, onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }) });
+  return useMutation({
+    mutationFn: api.markRead,
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: ['notifications'] });
+      const previous = qc.getQueryData(['notifications']);
+      qc.setQueryData(['notifications'], (current) => {
+        if (!current) return current;
+        if (Array.isArray(current)) return current.filter((notification) => notification.id !== id);
+        if (Array.isArray(current.data)) {
+          return { ...current, data: current.data.filter((notification) => notification.id !== id) };
+        }
+        return current;
+      });
+      return { previous };
+    },
+    onError: (_error, _id, context) => {
+      if (context?.previous) qc.setQueryData(['notifications'], context.previous);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+  });
 }
 export const useAsk = () => useMutation({ mutationFn: api.ask, select: pick });
 export function useUpdateMeasure(id) {

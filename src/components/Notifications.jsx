@@ -1,6 +1,6 @@
 import { memo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell } from 'lucide-react';
+import { Bell, X } from 'lucide-react';
 import { useMarkRead, useNotifications } from '../api/hooks';
 
 export default memo(function Notifications() {
@@ -13,9 +13,16 @@ export default memo(function Notifications() {
       <ul className="menu" aria-live="polite">
         {data.length === 0 && <li className="muted">No new notifications</li>}
         {data.map((n) => (
-          <li key={n.id}>
-            <Link to={n.collection === 'lt_sessions' ? `/sessions/${n.item}` : `/measures/${n.item}`}><strong>{n.subject}</strong><br />{n.message}</Link>
-            <button className="link" onClick={() => onRead(n.id)}>Dismiss</button>
+          <li className="notification-item" key={n.id}>
+            <Link className="notification-link" to={n.collection === 'lt_sessions' ? `/sessions/${n.item}` : `/measures/${n.item}`}><strong>{n.subject}</strong><br />{n.message}</Link>
+            <button
+              type="button"
+              className="notification-dismiss"
+              aria-label={`Dismiss notification: ${n.subject}`}
+              title="Dismiss notification"
+              disabled={read.isPending}
+              onClick={() => onRead(n.id)}
+            ><X size={15} /><span>Dismiss</span></button>
           </li>
         ))}
       </ul>
