@@ -435,7 +435,7 @@ function renderSingleNotice(doc, { ses, town, province, recipient, secretary, it
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(BODY_SIZE);
   doc.text("Your honor's presence is highly enjoined.", MARGIN_L, y);
-  y += 0.26;
+  y += 0.35;
   doc.text('Very truly yours,', MARGIN_L, y);
   y += 0.58;
 
