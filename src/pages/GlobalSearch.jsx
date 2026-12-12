@@ -89,7 +89,7 @@ const SOURCES = [
     collection: 'lt_members',
     roles: INT,
     fields: 'id,full_name,position,sort_order,email,phone,avatar,status',
-    searchFields: ['full_name', 'position', 'email', 'phone', 'sort_order'],
+    searchFields: ['full_name', 'position', 'email', 'phone'],
     sort: 'sort_order',
     to: (r) => `/members/${r.id}`,
     titleOf: (r) => r.full_name,

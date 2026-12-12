@@ -128,7 +128,7 @@ const MOVEMENTS = {
 export const RESOURCES = [
   {
     path: '/members', title: 'Members', collection: 'lt_members', sort: 'sort_order', roles: internalCrud, titleOf: (r) => r.full_name,
-    searchFields: ['full_name', 'position', 'email', 'phone', 'sort_order'],
+    searchFields: ['full_name', 'position', 'email', 'phone'],
     card: C.MemberCard, enrich: C.enrichMembers, insights: C.MembersInsight, insight: C.MemberInsight,
     parts: [{ cfg: 'memberTerms', key: 'member' }, { cfg: 'committeeMembers', key: 'member' }, { cfg: 'authored', key: 'author' }],
     fields: [

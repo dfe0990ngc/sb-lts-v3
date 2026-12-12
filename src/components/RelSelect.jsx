@@ -9,7 +9,7 @@ export const PAGE = 25;
 
 const DEFAULT_SEARCH_FIELDS = {
   lt_measures: ['reference_no', 'title', 'summary', 'author.full_name'],
-  lt_members: ['full_name', 'position', 'email', 'sort_order'],
+  lt_members: ['full_name', 'position', 'email'],
   lt_documents: ['title', 'extracted_text', 'doc_type', 'physical_location'],
   lt_sessions: ['session_no', 'type', 'venue', 'date'],
   lt_committees: ['name', 'description', 'chair.full_name'],
