@@ -109,9 +109,15 @@ export default function LiveSession() {
           setFocus(event.data.id);
         }
         if (event.data?.type === 'exit') setProjectionExited(true);
+        if (event.data?.type === 'attendance') {
+          qc.invalidateQueries({ queryKey: ['live', id, 'att'] });
+        }
       };
       onStorage = (event) => {
         if (event.key === `lt-live-exit-${id}`) setProjectionExited(event.newValue === '1');
+        if (event.key === `lt-live-attendance-${id}`) {
+          qc.invalidateQueries({ queryKey: ['live', id, 'att'] });
+        }
       };
       window.addEventListener('storage', onStorage);
     } else {
@@ -238,15 +244,36 @@ export default function LiveSession() {
 
   const mark = (member, status) => act.mutate(async () => {
     const r = rows.find((a) => rid(a.member) === member);
-    return r ? api.update('lt_attendance', r.id, { status }) : api.create('lt_attendance', { session: id, member, status });
+    const saved = r
+      ? await api.update('lt_attendance', r.id, { status })
+      : await api.create('lt_attendance', { session: id, member, status });
+    const payload = { type: 'attendance', member, status };
+    window.localStorage.setItem(`lt-live-attendance-${id}`, JSON.stringify({ ...payload, updatedAt: Date.now() }));
+    if ('BroadcastChannel' in window) {
+      const channel = new BroadcastChannel(`live-session-${id}`);
+      channel.postMessage(payload);
+      channel.close();
+    }
+    return saved;
   });
 
   const markAllPresent = () => act.mutate(async () => {
     await Promise.all(
       votingMembers
-        .filter((x) => !attOf.has(x.id))
-        .map((x) => api.create('lt_attendance', { session: id, member: x.id, status: 'present' }))
+        .map(async (x) => {
+          const r = rows.find((a) => rid(a.member) === x.id);
+          return r
+            ? api.update('lt_attendance', r.id, { status: 'present' })
+            : api.create('lt_attendance', { session: id, member: x.id, status: 'present' });
+        })
     );
+    const payload = { type: 'attendance', allPresent: true };
+    window.localStorage.setItem(`lt-live-attendance-${id}`, JSON.stringify({ ...payload, updatedAt: Date.now() }));
+    if ('BroadcastChannel' in window) {
+      const channel = new BroadcastChannel(`live-session-${id}`);
+      channel.postMessage(payload);
+      channel.close();
+    }
     setNote('Marked remaining members as present.');
   });
 
