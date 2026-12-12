@@ -14,6 +14,10 @@ const ATT = ['present', 'late', 'absent', 'excused'];
 const RES = { approved: 'passed', referred: 'referred', deferred: 'deferred', disapproved: 'deferred' };
 const nice = (s) => String(s || '').replace(/_/g, ' ');
 const plus = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const memberSortOrder = (member) => {
+  const value = Number(member?.sort_order);
+  return Number.isFinite(value) ? value : 999;
+};
 
 // Live mode: full-page & projector-fullscreen Order of Business runner with roll call, inline voting, readings, and committee referral.
 export default function LiveSession() {
@@ -232,7 +236,13 @@ export default function LiveSession() {
 
   const attOf = new Map(rows.map((a) => [rid(a.member), a.status]));
   // Under Philippine LGC, Vice-Mayor, SB Members, and Ex-Officio (LNB, IPMR & SK) count toward quorum; Secretary does not.
-  const votingMembers = all.filter((m) => m.position !== 'secretary');
+  const votingMembers = all
+    .filter((m) => m.position !== 'secretary')
+    .sort((a, b) => (
+      memberSortOrder(a) - memberSortOrder(b)
+      || String(a.full_name || '').localeCompare(String(b.full_name || ''), undefined, { numeric: true })
+      || String(a.id || '').localeCompare(String(b.id || ''))
+    ));
   const need = Math.floor(votingMembers.length / 2) + 1;
   const present = votingMembers.filter((m) => ['present', 'late'].includes(attOf.get(m.id))).length;
   const quorum = votingMembers.length > 0 && present >= need;
