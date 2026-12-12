@@ -158,6 +158,8 @@ dialog.form-lg{width:min(760px,94vw)}
 .live-stage:fullscreen,.live-stage:-webkit-full-screen{overflow:auto;padding:20px 28px 32px;background:var(--canvas)}
 .live-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 22px;border-radius:14px;background:linear-gradient(116deg,#0d2e30 0%,#155a4d 58%,#227260 100%);color:#eef8f3;box-shadow:var(--shadow)}
 .live-bar-title{display:flex;align-items:center;gap:14px;min-width:240px}
+.live-bar-logos{display:flex;align-items:center;gap:7px;flex:0 0 auto;padding:5px 8px;border-radius:10px;background:rgba(255,255,255,.94)}
+.live-bar-logos img{width:38px;height:38px;object-fit:contain}
 .live-bar-mark{width:42px;height:42px;display:grid;place-items:center;border-radius:11px;background:#b5e3cb;color:#0d3d3d;flex:0 0 auto}
 .live-bar h1{font-size:clamp(19px,2vw,26px);line-height:1.15;letter-spacing:-.5px;margin:0;color:#fff}
 .live-bar small{color:#c3e4d7;display:block;font-size:12.5px;margin-top:2px}

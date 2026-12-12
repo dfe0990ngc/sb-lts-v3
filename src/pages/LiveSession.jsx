@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Circle, CircleDot, FileText, Gavel, Maximize2, Minimize2, Monitor, Play, Plus, Users } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Circle, CircleDot, Maximize2, Minimize2, Monitor, Play, Plus, Users } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { Card, Dialog, ErrorMsg, Loading, MemberAvatar, StatusBadge } from '../components/ui';
@@ -36,6 +36,7 @@ export default function LiveSession() {
   const [fsNote, setFsNote] = useState('');
   const [ceremony, setCeremony] = useState(null);
   const [ceremonyPathIndex, setCeremonyPathIndex] = useState(0);
+  const lastAutoCeremonyRef = useRef(null);
 
   const ceremonies = [
     {
@@ -105,6 +106,14 @@ export default function LiveSession() {
     setRem(cur?.remarks || '');
     setVotes(cur?.section === 'third_reading');
   }, [cur?.id]);
+
+  useEffect(() => {
+    if (!cur) return;
+    const ceremonyItem = ceremonies.find((item) => item.id.replaceAll('-', '_') === cur.section);
+    if (!ceremonyItem || lastAutoCeremonyRef.current === cur.id) return;
+    lastAutoCeremonyRef.current = cur.id;
+    playCeremony(ceremonyItem);
+  }, [cur?.id, cur?.section, projected]);
 
   // Keep fullscreen state in sync when user presses Esc or toggles projector fullscreen
   useEffect(() => {
@@ -425,7 +434,11 @@ export default function LiveSession() {
       )}
       {!projected && <header className="live-bar">
         <div className="live-bar-title">
-          <div className="live-bar-mark"><Gavel size={20} /></div>
+          <div className="live-bar-logos" aria-label="Municipal government logos">
+            <img src="/logos/municipal-logo.png" alt="Municipal seal" />
+            <img src="/logos/sb-logo.png" alt="Sangguniang Bayan seal" />
+            <img src="/logos/vmo-logo.png" alt="Vice Mayor's Office seal" />
+          </div>
           <div>
             <h1>
               <span className="live-badge">{nice(ses.status)}</span>
@@ -455,29 +468,12 @@ export default function LiveSession() {
               Reopen session
             </button>
           )}
-          <div className="ceremony-controls" aria-label="Opening ceremonies">
-            {ceremonies.map((item) => (
-              <button key={item.id} type="button" className="btn light sm" onClick={() => playCeremony(item)}>
-                <Play size={14} /> {item.label}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="btn light sm"
-            aria-pressed={projector}
-            title="Toggle larger text for projector display"
-            onClick={() => setProjector((p) => !p)}
-          >
-            <Monitor size={14} /> {projector ? 'Projector text: Large' : 'Projector text: Standard'}
-          </button>
           <button type="button" className="btn light sm" onClick={openProjectorWindow}>
             <Monitor size={14} /> Open projector window
           </button>
           <button type="button" className="btn light sm" onClick={toggleFullscreen}>
             {isFs ? <><Minimize2 size={14} /> Exit full screen</> : <><Maximize2 size={14} /> Full screen</>}
           </button>
-          <Link className="btn light sm" to={`/sessions/${id}/notice`}><FileText size={14} /> Notice</Link>
           <Link className="btn light sm" to={`/sessions/${id}`}><ArrowLeft size={14} /> Exit live</Link>
         </div>
       </header>}
