@@ -213,17 +213,17 @@ dialog.form-lg{width:min(760px,94vw)}
 .live-stage.projection-window>.live-grid{width:calc(100% - 56px);height:calc(100dvh - 180px);min-height:0;margin:12px 28px 8px}
 .live-stage.projection-window .live-grid{grid-template-columns:1fr;padding:32px;overflow:hidden;justify-content:center;align-items:center;}
 .live-stage.projection-window .live-list{display:none}
-.live-stage.projection-window .live-grid>div>.card{max-width:none;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.live-stage.projection-window .live-grid>div>.card{max-width:none;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center; zoom: 1.1;}
 .live-stage.projection-window .card>header h2{font-size:clamp(24px,3vw,38px)}
 .live-stage.projection-window .card>header small{font-size:16px}
 .live-stage.projection-window .card>header{width:100%;justify-content:center;text-align:center}
-.live-stage.projection-window .lead{width:min(94%,1500px);font-size:clamp(30px,3vw,46px);line-height:1.25;max-height:5.2em;overflow:hidden;text-align:center;margin-left:auto;margin-right:auto}
+.live-stage.projection-window .lead{width:min(94%,1500px);font-size:clamp(30px,3vw,46px);line-height:1.25;max-height:5.2em;text-align:center;margin-left:auto;margin-right:auto}
 .live-stage.projection-window .live-creed{width:min(92%,1500px);margin:8px auto;font-size:clamp(22px,1.65vw,30px);line-height:1.45;text-align:center}
 .live-stage.projection-window .live-creed h4{font-size:clamp(30px,2.2vw,42px);margin-bottom:12px}
 .live-stage.projection-window .live-creed p{max-width:none;margin:0 0 10px}
 .live-stage.projection-window .row,.live-stage.projection-window .workflow-note{justify-content:center;text-align:center}
 .live-stage.projection-window .card>header{flex:0 0 auto}
-.live-stage.projection-window .projection-session-identity{align-items:center;justify-content:center;text-align:center;scale: 1.5;}
+.live-stage.projection-window .projection-session-identity{align-items:center;justify-content:center;text-align:center;}
 .projection-session-title{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#1957b7}
 .projection-session-title h2{margin:0;font-size:clamp(48px,5vw,82px);line-height:1.08;letter-spacing:.01em;color:#1957b7}
 .projection-session-title p{margin:18px 0 0;font-size:clamp(26px,2.2vw,38px);line-height:1.2;font-weight:700;color:#315b80}
@@ -234,7 +234,7 @@ dialog.form-lg{width:min(760px,94vw)}
 .live-stage.projection-window .attendance-list li{align-items:center;min-height:58px;font-size:clamp(14px,1.1vw,18px)}
 .live-stage.projection-window .attendance-list .seg button{min-height:44px;padding:.45rem .7rem;font-size:clamp(12px,.9vw,16px)}
 .live-stage.projection-window div.projection-attendance{width:min(96%,1500px);max-height:calc(100dvh - 330px);overflow-y:auto;overflow-x:hidden;margin:12px auto}
-.live-stage.projection-window .card p,.live-stage.projection-window .card .fields,.live-stage.projection-window .card .workflow-note{overflow:hidden}
+/* .live-stage.projection-window .card p,.live-stage.projection-window .card .fields,.live-stage.projection-window .card .workflow-note{overflow:hidden} */
 @media (min-width:1600px) and (min-height:900px){
   .live-stage.projection-window>.live-grid{height:calc(100dvh - 192px)}
   .live-stage.projection-window .lead{font-size:48px;line-height:1.18;max-height:4.72em}
