@@ -217,7 +217,7 @@ dialog.form-lg{width:min(760px,94vw)}
 .live-stage.projection-window .card>header h2{font-size:clamp(24px,3vw,38px)}
 .live-stage.projection-window .card>header small{font-size:16px}
 .live-stage.projection-window .card>header{width:100%;justify-content:center;text-align:center}
-.live-stage.projection-window .lead{width:min(94%,1500px);font-size:clamp(30px,3vw,46px);line-height:1.25;max-height:5.2em;text-align:center;margin-left:auto;margin-right:auto}
+.live-stage.projection-window .lead{width:min(94%,1500px);font-size:clamp(30px,3vw,46px);line-height:1.25;text-align:center;margin-left:auto;margin-right:auto}
 .live-stage.projection-window .live-creed{width:min(92%,1500px);margin:8px auto;font-size:clamp(22px,1.65vw,30px);line-height:1.45;text-align:center}
 .live-stage.projection-window .live-creed h4{font-size:clamp(30px,2.2vw,42px);margin-bottom:12px}
 .live-stage.projection-window .live-creed p{max-width:none;margin:0 0 10px}
@@ -257,7 +257,7 @@ dialog.form-lg{width:min(760px,94vw)}
 /* .live-stage.projection-window .card p,.live-stage.projection-window .card .fields,.live-stage.projection-window .card .workflow-note{overflow:hidden} */
 @media (min-width:1600px) and (min-height:900px){
   .live-stage.projection-window>.live-grid{height:calc(100dvh - 192px)}
-  .live-stage.projection-window .lead{font-size:48px;line-height:1.18;max-height:4.72em}
+  .live-stage.projection-window .lead{font-size:48px;line-height:1.18}
   .live-stage.projection-window .card>header h2{font-size:36px}
   .live-stage.projection-window .card>header small{font-size:18px}
 }
