@@ -184,7 +184,7 @@ export default function CrudPage({ cfg, parent }) {
     const extra = visibleRelFields.flatMap((f) => (
       f.rel.collection === 'directus_users'
         ? [`${f.key}.id`, `${f.key}.${f.rel.label}`, `${f.key}.last_name`, `${f.key}.email`]
-        : [`${f.key}.id`, `${f.key}.${f.rel.label}`]
+        : [`${f.key}.id`, `${f.key}.${f.rel.label}`, ...(f.rel.collection === 'lt_members' ? [`${f.key}.sort_order`] : [])]
     ));
     return ['*', ...extra].join(',');
   }, [visibleRelFields]);

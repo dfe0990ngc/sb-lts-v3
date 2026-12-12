@@ -388,7 +388,7 @@ export const PARTS = {
   },
   agenda: { ...AGENDA, title: 'Agenda (Order of Business)', path: '/agenda', parts: [] },
   attendance: {
-    title: 'Attendance', collection: 'lt_attendance', roles: internalCrud,
+    title: 'Attendance', collection: 'lt_attendance', sort: 'member.sort_order', roles: internalCrud,
     fields: [rel('member', 'Member', 'lt_members', 'full_name', { required: true }), sel('status', 'Status', ['present', 'absent', 'excused', 'late'], { default: 'present' }), { key: 'remarks', label: 'Remarks', full: true }],
   },
   committeeMembers: {

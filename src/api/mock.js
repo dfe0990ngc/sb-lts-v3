@@ -193,6 +193,7 @@ const strip = ({ password, ...u }) => u;
 
 const expand = (c, r) => {
   if (c === 'lt_measures') return { ...r, author: db.members.find((m) => m.id === r.author) || null };
+  if (c === 'lt_attendance') return { ...r, member: db.members.find((m) => m.id === r.member) || null };
   if (c === 'lt_measure_history') return { ...r, acted_by: strip(db.users.find((x) => x.id === r.acted_by) || {}) };
   if (c === 'lt_documents') return { ...r, measure_obj: db.measures.find((m) => m.id === r.measure) || null };
   if (c === 'lt_document_movements') return { ...r, measure_obj: db.measures.find((m) => m.id === r.measure) || null, document_obj: db.documents.find((d) => d.id === r.document) || null };
@@ -299,7 +300,10 @@ export async function mockRequest(method, path, { body, params } = {}) {
       const desc = String(p.sort).startsWith('-');
       const f = String(p.sort).replace(/^-/, '');
       rows = [...rows].sort((x, y) => {
-        const vx = x[f] ?? '', vy = y[f] ?? '';
+        const rawX = getPath(x, f);
+        const rawY = getPath(y, f);
+        const vx = typeof rawX === 'object' && rawX !== null ? (rawX.id ?? '') : (rawX ?? '');
+        const vy = typeof rawY === 'object' && rawY !== null ? (rawY.id ?? '') : (rawY ?? '');
         const cmp = typeof vx === 'number' && typeof vy === 'number' ? vx - vy : String(vx).localeCompare(String(vy), undefined, { numeric: true });
         return desc ? -cmp : cmp;
       });
