@@ -34,9 +34,12 @@ export default function LiveSession() {
   const [isFs, setIsFs] = useState(false);
   const [projector, setProjector] = useState(true);
   const [fsNote, setFsNote] = useState('');
+  const [projectionDefault, setProjectionDefault] = useState(true);
+  const [projectionExited, setProjectionExited] = useState(false);
   const [ceremony, setCeremony] = useState(null);
   const [ceremonyPathIndex, setCeremonyPathIndex] = useState(0);
   const lastAutoCeremonyRef = useRef(null);
+  const projectionInitialSyncRef = useRef(true);
 
   const ceremonies = [
     {
@@ -87,16 +90,27 @@ export default function LiveSession() {
   const all = members.data?.data || [];
 
   const cur = items.find((i) => i.id === focus) || items.find((i) => i.result === 'pending') || items[items.length - 1] || null;
+  const projectedIdentity = projected && (
+    projectionDefault ||
+    projectionExited ||
+    ['completed', 'cancelled'].includes(ses?.status)
+  );
 
   useEffect(() => {
     if (!('BroadcastChannel' in window)) return undefined;
     const channel = new BroadcastChannel(`live-session-${id}`);
     if (projected) {
       channel.onmessage = (event) => {
-        if (event.data?.type === 'focus') setFocus(event.data.id);
+        if (event.data?.type === 'focus') {
+          if (event.data.manual) setProjectionDefault(false);
+          setFocus(event.data.id);
+        }
+        if (event.data?.type === 'exit') setProjectionExited(true);
       };
     } else {
-      channel.postMessage({ type: 'focus', id: cur?.id || null });
+      const manual = !projectionInitialSyncRef.current;
+      projectionInitialSyncRef.current = false;
+      channel.postMessage({ type: 'focus', id: cur?.id || null, manual });
     }
     return () => channel.close();
   }, [id, projected, cur?.id]);
@@ -388,7 +402,7 @@ export default function LiveSession() {
           </button>
         )}
       </div>
-      <ul className="list">
+      <ul className="list attendance-list">
         {votingMembers.map((x) => {
           const c = attOf.get(x.id);
           return (
@@ -448,10 +462,6 @@ export default function LiveSession() {
         <header className="projection-header" aria-label="Session header">
           <div className="projection-header-inner">
             <img className="projection-logo projection-logo-municipal" src="/logos/municipal-logo.png" alt="Municipal seal" style={{scale: "1.1"}} />
-            <div className="projection-header-title">
-              <strong>{ordinal(ses.session_no)} {nice(ses.type).replace(/^./, (c) => c.toUpperCase())} Session</strong>
-              <small>{longDate(ses.date)} · {ses.venue || 'Session Hall'}</small>
-            </div>
             <div className="projection-header-seals">
               <img className="projection-logo projection-logo-sb" src="/logos/sb-logo.png" alt="Sangguniang Bayan seal" style={{scale: "1.5"}} />
               {/* <img className="projection-logo projection-logo-vmo" src="/logos/vmo-logo.png" alt="Vice Mayor's Office seal" /> */}
@@ -501,7 +511,19 @@ export default function LiveSession() {
           <button type="button" className="btn light sm" onClick={toggleFullscreen}>
             {isFs ? <><Minimize2 size={14} /> Exit full screen</> : <><Maximize2 size={14} /> Full screen</>}
           </button>
-          <Link className="btn light sm" to={`/sessions/${id}`}><ArrowLeft size={14} /> Exit live</Link>
+          <Link
+            className="btn light sm"
+            to={`/sessions/${id}`}
+            onClick={() => {
+              if ('BroadcastChannel' in window) {
+                const channel = new BroadcastChannel(`live-session-${id}`);
+                channel.postMessage({ type: 'exit' });
+                channel.close();
+              }
+            }}
+          >
+            <ArrowLeft size={14} /> Exit live
+          </Link>
         </div>
       </header>}
 
@@ -510,7 +532,7 @@ export default function LiveSession() {
       {note && <p role="status" className="workflow-note ok"><Check size={16} /><span>{note}</span></p>}
 
       {showAtt && (
-        <Card title="Roll Call & Attendance" subtitle="Tap each member's status. Ex-officio LNB, IPMR & SK members count toward quorum.">
+        <Card className={projected ? 'projection-attendance' : ''} title="Roll Call & Attendance" subtitle="Tap each member's status. Ex-officio LNB, IPMR & SK members count toward quorum.">
           {renderAttendanceList()}
         </Card>
       )}
@@ -553,7 +575,15 @@ export default function LiveSession() {
         </Card>
 
         <div>
-          {cur ? (
+          {projectedIdentity ? (
+            <Card className="projection-session-identity">
+              <div className="projection-session-title">
+                <h2>{ordinal(ses.session_no)} {nice(ses.type).replace(/^./, (c) => c.toUpperCase())} Session</h2>
+                <p>{longDate(ses.date)}</p>
+                {ses.venue && <small>{ses.venue}</small>}
+              </div>
+            </Card>
+          ) : cur ? (
             <Card
               // title={`${tag(sec)} ${sec.label}`}
               subtitle={`Item ${idx + 1} of ${items.length}${cur.result !== 'pending' ? ` · Recorded: ${nice(cur.result)}` : ''}`}
@@ -576,7 +606,7 @@ export default function LiveSession() {
               )}
 
               {sec.kind === 'rollcall' && (
-                <div style={{ margin: '12px 0' }}>
+                <div className={projected ? 'projection-attendance' : ''} style={{ margin: '12px 0' }}>
                   <p className={`workflow-note ${quorum ? 'ok' : ''}`}>
                     <Check size={16} />
                     <span>

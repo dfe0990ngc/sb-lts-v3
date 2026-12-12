@@ -223,6 +223,17 @@ dialog.form-lg{width:min(760px,94vw)}
 .live-stage.projection-window .live-creed p{max-width:none;margin:0 0 10px}
 .live-stage.projection-window .row,.live-stage.projection-window .workflow-note{justify-content:center;text-align:center}
 .live-stage.projection-window .card>header{flex:0 0 auto}
+.live-stage.projection-window .projection-session-identity{align-items:center;justify-content:center;text-align:center}
+.projection-session-title{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#1957b7}
+.projection-session-title h2{margin:0;font-size:clamp(48px,5vw,82px);line-height:1.08;letter-spacing:.01em;color:#1957b7}
+.projection-session-title p{margin:18px 0 0;font-size:clamp(26px,2.2vw,38px);line-height:1.2;font-weight:700;color:#315b80}
+.projection-session-title small{margin-top:10px;font-size:clamp(18px,1.4vw,24px);color:#315b80}
+.live-stage.projection-window .projection-attendance{max-height:calc(100dvh - 180px);overflow:hidden;margin:12px 28px}
+.live-stage.projection-window .projection-attendance>header{justify-content:center;text-align:center}
+.live-stage.projection-window .attendance-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;max-height:calc(100dvh - 290px);overflow-y:auto;padding:4px 8px 10px}
+.live-stage.projection-window .attendance-list li{align-items:center;min-height:58px;font-size:clamp(14px,1.1vw,18px)}
+.live-stage.projection-window .attendance-list .seg button{min-height:44px;padding:.45rem .7rem;font-size:clamp(12px,.9vw,16px)}
+.live-stage.projection-window div.projection-attendance{width:min(96%,1500px);max-height:calc(100dvh - 330px);overflow-y:auto;overflow-x:hidden;margin:12px auto}
 .live-stage.projection-window .card p,.live-stage.projection-window .card .fields,.live-stage.projection-window .card .workflow-note{overflow:hidden}
 @media (min-width:1600px) and (min-height:900px){
   .live-stage.projection-window>.live-grid{height:calc(100dvh - 192px)}
