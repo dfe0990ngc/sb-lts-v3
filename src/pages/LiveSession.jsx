@@ -21,6 +21,7 @@ export default function LiveSession() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const stageRef = useRef(null);
+  const projected = new URLSearchParams(window.location.search).get('projection') === '1';
 
   const [note, setNote] = useState('');
   const [focus, setFocus] = useState(null);
@@ -33,6 +34,31 @@ export default function LiveSession() {
   const [isFs, setIsFs] = useState(false);
   const [projector, setProjector] = useState(true);
   const [fsNote, setFsNote] = useState('');
+  const [ceremony, setCeremony] = useState(null);
+  const [ceremonyPathIndex, setCeremonyPathIndex] = useState(0);
+
+  const ceremonies = [
+    {
+      id: 'prayer',
+      label: 'Prayer',
+      paths: ['/start-session-vids/prayer.mp4', '/start-session-vids/prayer.webm', '/start-session-vids/prayer.mov'],
+    },
+    {
+      id: 'national-anthem',
+      label: 'National Anthem',
+      paths: ['/start-session-vids/national-anthem.mp4', '/start-session-vids/national-anthem.webm', '/start-session-vids/national_anthem.mp4', '/start-session-vids/national anthem.mp4'],
+    },
+    {
+      id: 'provincial-hymn',
+      label: 'Provincial Hymn',
+      paths: ['/start-session-vids/provincial-hymn.mp4', '/start-session-vids/provincial-hymn.webm', '/start-session-vids/provincial_hymn.mp4', '/start-session-vids/provincial hymn.mp4'],
+    },
+    {
+      id: 'municipal-hymn',
+      label: 'Municipal Hymn',
+      paths: ['/start-session-vids/municipal-hymn.mp4', '/start-session-vids/municipal-hymn.webm', '/start-session-vids/municipal_hymn.mp4', '/start-session-vids/municipal hymn.mp4'],
+    },
+  ];
 
   const [s, att, agenda, members] = useQueries({
     queries: [
@@ -61,6 +87,19 @@ export default function LiveSession() {
 
   const cur = items.find((i) => i.id === focus) || items.find((i) => i.result === 'pending') || items[items.length - 1] || null;
 
+  useEffect(() => {
+    if (!('BroadcastChannel' in window)) return undefined;
+    const channel = new BroadcastChannel(`live-session-${id}`);
+    if (projected) {
+      channel.onmessage = (event) => {
+        if (event.data?.type === 'focus') setFocus(event.data.id);
+      };
+    } else {
+      channel.postMessage({ type: 'focus', id: cur?.id || null });
+    }
+    return () => channel.close();
+  }, [id, projected, cur?.id]);
+
   // Sync remarks and auto-show VoteGrid on 3rd Reading when active item changes
   useEffect(() => {
     setRem(cur?.remarks || '');
@@ -87,6 +126,52 @@ export default function LiveSession() {
     } catch {
       setFsNote('Fullscreen request was blocked by the embed frame. Open this app in its own browser tab or press F11 for projector fullscreen.');
     }
+  };
+
+  const openProjectorWindow = async () => {
+    setFsNote('');
+    const width = window.screen?.availWidth || 1280;
+    const height = window.screen?.availHeight || 720;
+    const popup = window.open(
+      `${window.location.pathname}?projection=1`,
+      'lt-live-projector',
+      `popup=yes,width=${width},height=${height},left=${window.screenX || 0},top=${window.screenY || 0}`,
+    );
+    if (!popup) {
+      setFsNote('The projector window was blocked. Allow pop-ups for this app, then try again.');
+      return;
+    }
+    popup.focus();
+
+    try {
+      if (navigator.getScreenDetails) {
+        const screens = await navigator.getScreenDetails();
+        const external = screens.screens.find((screen) => !screen.isPrimary);
+        if (external) {
+          popup.moveTo(external.left, external.top);
+          popup.resizeTo(external.width, external.height);
+        }
+      }
+    } catch {
+      // Window placement is optional and the popup still opens on the current display.
+    }
+  };
+
+  const playCeremony = async (item) => {
+    setCeremony(item);
+    setCeremonyPathIndex(0);
+    if (document.fullscreenElement !== stageRef.current && stageRef.current?.requestFullscreen) {
+      try {
+        await stageRef.current.requestFullscreen();
+      } catch {
+        // The fixed full-screen ceremony view still fills the available stage.
+      }
+    }
+  };
+
+  const closeCeremony = () => {
+    setCeremony(null);
+    setCeremonyPathIndex(0);
   };
 
   if ([s, att, agenda, members].some((q) => q.isLoading) || (mids.length > 0 && measures.isLoading)) {
@@ -316,8 +401,29 @@ export default function LiveSession() {
   );
 
   return (
-    <div ref={stageRef} className={`live-stage${projector ? ' projector' : ''}`}>
-      <header className="live-bar">
+    <div ref={stageRef} className={`live-stage${projector ? ' projector' : ''}${projected ? ' projection-window' : ''}`}>
+      {ceremony && (
+        <div className="ceremony-overlay" role="dialog" aria-label={ceremony.label}>
+          <video
+            key={`${ceremony.id}-${ceremonyPathIndex}`}
+            className="ceremony-video"
+            src={ceremony.paths[ceremonyPathIndex]}
+            autoPlay
+            playsInline
+            controls
+            onEnded={closeCeremony}
+            onError={() => {
+              if (ceremonyPathIndex < ceremony.paths.length - 1) {
+                setCeremonyPathIndex((index) => index + 1);
+              }
+            }}
+          />
+          <button type="button" className="ceremony-close" onClick={closeCeremony} aria-label={`Close ${ceremony.label}`}>
+            <Minimize2 size={18} /> Close
+          </button>
+        </div>
+      )}
+      {!projected && <header className="live-bar">
         <div className="live-bar-title">
           <div className="live-bar-mark"><Gavel size={20} /></div>
           <div>
@@ -349,6 +455,13 @@ export default function LiveSession() {
               Reopen session
             </button>
           )}
+          <div className="ceremony-controls" aria-label="Opening ceremonies">
+            {ceremonies.map((item) => (
+              <button key={item.id} type="button" className="btn light sm" onClick={() => playCeremony(item)}>
+                <Play size={14} /> {item.label}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             className="btn light sm"
@@ -358,13 +471,16 @@ export default function LiveSession() {
           >
             <Monitor size={14} /> {projector ? 'Projector text: Large' : 'Projector text: Standard'}
           </button>
+          <button type="button" className="btn light sm" onClick={openProjectorWindow}>
+            <Monitor size={14} /> Open projector window
+          </button>
           <button type="button" className="btn light sm" onClick={toggleFullscreen}>
             {isFs ? <><Minimize2 size={14} /> Exit full screen</> : <><Maximize2 size={14} /> Full screen</>}
           </button>
           <Link className="btn light sm" to={`/sessions/${id}/notice`}><FileText size={14} /> Notice</Link>
           <Link className="btn light sm" to={`/sessions/${id}`}><ArrowLeft size={14} /> Exit live</Link>
         </div>
-      </header>
+      </header>}
 
       <ErrorMsg error={act.error} />
       {fsNote && <p role="status" className="workflow-note"><span>{fsNote}</span></p>}

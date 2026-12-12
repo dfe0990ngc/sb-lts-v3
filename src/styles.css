@@ -177,6 +177,19 @@ dialog.form-lg{width:min(760px,94vw)}
 .live-stage.projector .live-creed{font-size:18px;line-height:1.7}
 .live-stage.projector .live-creed h4{font-size:17px}
 .live-stage.projector .tallybox .small{font-size:15px;font-weight:600}
+.ceremony-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ceremony-overlay{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;background:#000}
+.ceremony-video{width:100%;height:100%;object-fit:contain;background:#000}
+.ceremony-close{position:absolute;right:20px;top:20px;z-index:3001;display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.5);border-radius:9px;padding:9px 12px;background:rgba(0,0,0,.72);color:#fff;font-weight:700;cursor:pointer}
+.ceremony-close:hover{background:rgba(0,0,0,.92)}
+.live-stage.projection-window{min-height:100dvh;padding:24px 28px}
+.live-stage.projection-window .live-grid{grid-template-columns:1fr}
+.live-stage.projection-window .live-list{display:none}
+.live-stage.projection-window .live-grid>div>.card{max-width:none}
+.live-stage.projection-window .card>header h2{font-size:clamp(24px,3vw,38px)}
+.live-stage.projection-window .card>header small{font-size:16px}
+.live-stage.projection-window .lead{font-size:clamp(26px,3.2vw,44px);line-height:1.38}
+.live-stage.projection-window textarea,.live-stage.projection-window .live-nav,.live-stage.projection-window .live-grid>div>.card>.row{display:none}
 @media (max-width:980px){.live-stage{padding:14px}.live-grid,.live-stage.projector .live-grid{grid-template-columns:1fr}.live-grid>.live-list{order:2}.live-items{max-height:none}}
 
 /* Printable Notice of Session matching Sta. Cruz SB format (Folio 8.5in x 13in) */
