@@ -7,7 +7,7 @@ import { useAuth } from '../auth/AuthContext';
 import { Card, Dialog, ErrorMsg, Loading, MemberAvatar, StatusBadge } from '../components/ui';
 import RelSelect from '../components/RelSelect';
 import VoteGrid from '../components/VoteGrid';
-import { ACTIONS, CREED, POSITION_LABEL, READING, itemText, rid, secOf, sortItems, tag, clock, longDate } from '../lib/agendaSections';
+import { ACTIONS, CREED, POSITION_LABEL, READING, itemText, ordinal, rid, secOf, sortItems, tag, clock, longDate } from '../lib/agendaSections';
 import { nextSteps } from '../lib/workflow';
 
 const ATT = ['present', 'late', 'absent', 'excused'];
@@ -448,11 +448,10 @@ export default function LiveSession() {
         <header className="projection-header" aria-label="Session header">
           <div className="projection-header-inner">
             <img className="projection-logo projection-logo-municipal" src="/logos/municipal-logo.png" alt="Municipal seal" style={{scale: "1.1"}} />
-            {/* <div className="projection-header-title">
-              <strong>Sangguniang Bayan</strong>
-              <span>{nice(ses.type).replace(/^./, (c) => c.toUpperCase())} Session No. {ses.session_no}</span>
+            <div className="projection-header-title">
+              <strong>{ordinal(ses.session_no)} {nice(ses.type).replace(/^./, (c) => c.toUpperCase())} Session</strong>
               <small>{longDate(ses.date)} · {ses.venue || 'Session Hall'}</small>
-            </div> */}
+            </div>
             <div className="projection-header-seals">
               <img className="projection-logo projection-logo-sb" src="/logos/sb-logo.png" alt="Sangguniang Bayan seal" style={{scale: "1.5"}} />
               {/* <img className="projection-logo projection-logo-vmo" src="/logos/vmo-logo.png" alt="Vice Mayor's Office seal" /> */}
