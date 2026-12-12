@@ -83,7 +83,10 @@ export function nextSteps(m) {
   if (FINAL.has(m.status)) return [];
   const p = PATH[m.type] || RES;
   const i = p.indexOf(m.status);
-  const next = i >= 0 && i < p.length - 1 ? [p[i + 1]] : [];
+  let next = i >= 0 && i < p.length - 1 ? [p[i + 1]] : [];
+  if (m.type === 'resolution' && m.status === 'adopted') {
+    next = ['archived', 'transmitted'];
+  }
   next.push(...(EXTRA[m.status] || []));
   if (m.type !== 'ordinance') {
     if (m.status === 'calendared') next.push('first_reading');
@@ -149,7 +152,7 @@ export const HINT = {
   second_reading: { next: 'Take it on third reading at a following session.', who: 'the Secretariat, during the session' },
   third_reading: { next: 'Members vote. Record the votes, then mark it Approved or Disapproved.', who: 'the Secretariat and Presiding Officer' },
   approved: { next: 'Transmit the approved measure to the Mayor.', who: 'the Secretariat' },
-  adopted: { next: 'Transmit the adopted resolution to the Mayor or Sangguniang Panlalawigan.', who: 'the Secretariat' },
+  adopted: { next: 'Archive the adopted resolution if no external transmittal is required. Transmission to the Mayor or Sangguniang Panlalawigan is optional.', who: 'the Secretariat' },
   transmitted: { next: 'Waiting for the Mayor to sign or veto. Upload the signed copy.', who: 'the Mayor, then the Secretariat' },
   signed: { next: 'Forward the signed ordinance to the Sangguniang Panlalawigan (SP) for review within 3 days (RA 7160 Sec. 56).', who: 'the Secretariat' },
   sp_review: { next: 'Under 30-day Sangguniang Panlalawigan review. Record SP validation or proceed to posting/publication.', who: 'the Sangguniang Panlalawigan & Secretariat' },
