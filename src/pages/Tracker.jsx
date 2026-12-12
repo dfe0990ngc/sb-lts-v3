@@ -108,10 +108,10 @@ const Board = memo(function Board({ data }) {
   );
 });
 
-const blank = { type: 'ordinance', reference_no: '', title: '', summary: '', priority: 'normal', author: '', file: null, submitNow: true };
+const blankFor = (type = 'ordinance') => ({ type, reference_no: '', title: '', summary: '', priority: 'normal', author: '', file: null, submitNow: true });
 
 // Members author under their own lt_members profile; staff choose the author.
-function NewProposal({ open, onClose }) {
+function NewProposal({ open, onClose, defaultType = 'ordinance' }) {
   const { user, role } = useAuth();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -119,7 +119,7 @@ function NewProposal({ open, onClose }) {
   const create = useCreateMeasure();
   const advance = useAdvance();
   const me = useMyMember(user.id);
-  const [f, setF] = useState(blank);
+  const [f, setF] = useState(() => blankFor(defaultType));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
 
@@ -143,7 +143,7 @@ function NewProposal({ open, onClose }) {
         await advance.mutateAsync({ m: { ...res.data, author: { user: staff ? null : user.id } }, to: 'filed', user });
       }
       ['documents', 'measures'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
-      setF(blank);
+      setF(blankFor(defaultType));
       onClose();
       nav(`/measures/${res.data.id}`);
     } catch (x) {
@@ -157,8 +157,12 @@ function NewProposal({ open, onClose }) {
     <Dialog
       open={open}
       onClose={onClose}
-      title="New legislative proposal"
-      subtitle="Create a municipal ordinance or resolution and optionally attach its draft PDF."
+      title={defaultType === 'resolution' ? 'New resolution proposal' : defaultType === 'ordinance' ? 'New ordinance proposal' : 'New legislative proposal'}
+      subtitle={defaultType === 'resolution'
+        ? 'Create a resolution and optionally attach its draft PDF.'
+        : defaultType === 'ordinance'
+          ? 'Create an ordinance and optionally attach its draft PDF.'
+          : 'Create a municipal ordinance or resolution and optionally attach its draft PDF.'}
     >
       <form onSubmit={go} className="form-grid">
         {noProfile && (
@@ -180,7 +184,7 @@ function NewProposal({ open, onClose }) {
             onChange={set('reference_no')}
             placeholder={f.type === 'resolution' ? 'RES. No. 2026-01' : 'ORD. NO. 2026-01'}
           />
-          <span className="field-hint">Leave blank to generate the next number automatically.</span>
+          {/* <span className="field-hint">Leave blank to generate the next number automatically.</span> */}
         </label>
         <label>
           Priority
@@ -191,23 +195,42 @@ function NewProposal({ open, onClose }) {
           </select>
         </label>
         {staff && (
-          <label className="span2">
+          <label>
             Primary author / sponsor *
             <RelSelect collection="lt_members" labelField="full_name" required value={f.author} onChange={(v) => setF({ ...f, author: v })} />
           </label>
         )}
         <label className="span2">
           Measure title *
-          <input required maxLength={250} placeholder="e.g. An Ordinance Institutionalizing Proper Waste Management…" value={f.title} onChange={set('title')} />
+          <input
+            required
+            maxLength={250}
+            placeholder={f.type === 'resolution'
+              ? 'e.g. Resolution Commending Outstanding Community Service…'
+              : 'e.g. An Ordinance Institutionalizing Proper Waste Management…'}
+            value={f.title}
+            onChange={set('title')}
+          />
         </label>
         <label className="span2">
           Brief summary (optional)
-          <textarea rows={3} placeholder="Key objectives, scope, or fiscal notes…" value={f.summary} onChange={set('summary')} />
+          <textarea
+            rows={3}
+            placeholder={f.type === 'resolution'
+              ? 'Purpose, context, commendation, or actions being authorized…'
+              : 'Key objectives, scope, penalties, or fiscal notes…'}
+            value={f.summary}
+            onChange={set('summary')}
+          />
         </label>
         <label className="span2">
           Draft document (PDF, optional)
           <input type="file" accept="application/pdf" onChange={(e) => setF({ ...f, file: e.target.files[0] || null })} />
-          <span className="field-hint">{f.file ? `Selected: ${f.file.name}` : 'PDF text is indexed automatically for library search.'}</span>
+          <span className="field-hint">{f.file
+            ? `Selected: ${f.file.name}`
+            : f.type === 'resolution'
+              ? 'Attach the draft resolution PDF. Only the first page is indexed for search.'
+              : 'Attach the draft ordinance PDF. Only the first page is indexed for search.'}</span>
         </label>
         <label className="check">
           <input type="checkbox" checked={f.submitNow} onChange={(e) => setF({ ...f, submitNow: e.target.checked })} />
@@ -401,7 +424,7 @@ export default function Tracker({ type }) {
           </>
         )}
       </Card>
-      {canAdd && <NewProposal open={adding} onClose={close} />}
+      {canAdd && <NewProposal open={adding} onClose={close} defaultType={type || 'ordinance'} />}
     </>
   );
 }
