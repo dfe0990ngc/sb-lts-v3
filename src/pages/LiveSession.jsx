@@ -448,13 +448,13 @@ export default function LiveSession() {
         <header className="projection-header" aria-label="Session header">
           <div className="projection-header-inner">
             <img className="projection-logo projection-logo-municipal" src="/logos/municipal-logo.png" alt="Municipal seal" />
-            <div className="projection-header-title">
+            {/* <div className="projection-header-title">
               <strong>Sangguniang Bayan</strong>
               <span>{nice(ses.type).replace(/^./, (c) => c.toUpperCase())} Session No. {ses.session_no}</span>
               <small>{longDate(ses.date)} · {ses.venue || 'Session Hall'}</small>
-            </div>
+            </div> */}
             <div className="projection-header-seals">
-              <img className="projection-logo projection-logo-sb" src="/logos/sb-logo.png" alt="Sangguniang Bayan seal" />
+              <img className="projection-logo projection-logo-sb" src="/logos/sb-logo.png" alt="Sangguniang Bayan seal" style={{scale: "1.4"}} />
               <img className="projection-logo projection-logo-vmo" src="/logos/vmo-logo.png" alt="Vice Mayor's Office seal" />
             </div>
           </div>
@@ -635,16 +635,6 @@ export default function LiveSession() {
           )}
         </div>
       </div>
-
-      {projected && (
-        <footer className="projection-footer" aria-label="Session footer">
-          <div className="projection-footer-inner">
-            <span>{clock(ses.start_time) || 'Time TBA'}</span>
-            <strong>Session {ses.session_no} · {nice(ses.status)}</strong>
-            <span>Progress: {done}/{items.length}</span>
-          </div>
-        </footer>
-      )}
 
       <Dialog
         open={!!refer}
