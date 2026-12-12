@@ -108,19 +108,31 @@ export default function LiveSession() {
   }, [cur?.id]);
 
   useEffect(() => {
-    if (!cur) return;
+    if (!cur || !projected || !isFs) return;
     const ceremonyItem = ceremonies.find((item) => item.id.replaceAll('-', '_') === cur.section);
     if (!ceremonyItem || lastAutoCeremonyRef.current === cur.id) return;
     lastAutoCeremonyRef.current = cur.id;
     playCeremony(ceremonyItem);
+  }, [cur?.id, cur?.section, projected, isFs]);
+
+  useEffect(() => {
+    if (!projected || !cur) return;
+    const isCeremonyItem = ceremonies.some((item) => item.id.replaceAll('-', '_') === cur.section);
+    if (!isCeremonyItem) setCeremony(null);
   }, [cur?.id, cur?.section, projected]);
 
   // Keep fullscreen state in sync when user presses Esc or toggles projector fullscreen
   useEffect(() => {
     const onFsChange = () => setIsFs(document.fullscreenElement === stageRef.current);
     document.addEventListener('fullscreenchange', onFsChange);
+    onFsChange();
+    if (projected && stageRef.current?.requestFullscreen) {
+      stageRef.current.requestFullscreen().catch(() => {
+        // The projection window remains usable in windowed mode; ceremony videos stay disabled until fullscreen.
+      });
+    }
     return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, []);
+  }, [projected]);
 
   const toggleFullscreen = async () => {
     setFsNote('');
@@ -432,6 +444,22 @@ export default function LiveSession() {
           </button>
         </div>
       )}
+      {projected && (
+        <header className="projection-header" aria-label="Session header">
+          <div className="projection-header-inner">
+            <img className="projection-logo projection-logo-municipal" src="/logos/municipal-logo.png" alt="Municipal seal" />
+            <div className="projection-header-title">
+              <strong>Sangguniang Bayan</strong>
+              <span>{nice(ses.type).replace(/^./, (c) => c.toUpperCase())} Session No. {ses.session_no}</span>
+              <small>{longDate(ses.date)} · {ses.venue || 'Session Hall'}</small>
+            </div>
+            <div className="projection-header-seals">
+              <img className="projection-logo projection-logo-sb" src="/logos/sb-logo.png" alt="Sangguniang Bayan seal" />
+              <img className="projection-logo projection-logo-vmo" src="/logos/vmo-logo.png" alt="Vice Mayor's Office seal" />
+            </div>
+          </div>
+        </header>
+      )}
       {!projected && <header className="live-bar">
         <div className="live-bar-title">
           <div className="live-bar-logos" aria-label="Municipal government logos">
@@ -607,6 +635,16 @@ export default function LiveSession() {
           )}
         </div>
       </div>
+
+      {projected && (
+        <footer className="projection-footer" aria-label="Session footer">
+          <div className="projection-footer-inner">
+            <span>{clock(ses.start_time) || 'Time TBA'}</span>
+            <strong>Session {ses.session_no} · {nice(ses.status)}</strong>
+            <span>Progress: {done}/{items.length}</span>
+          </div>
+        </footer>
+      )}
 
       <Dialog
         open={!!refer}
