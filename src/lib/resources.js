@@ -135,7 +135,7 @@ export const RESOURCES = [
       { key: 'avatar', label: 'Member photo / avatar', type: 'image', list: false, full: true, hint: 'Uploaded to Directus 11 Files (PNG, JPG, WebP)' },
       { key: 'full_name', label: 'Full name', required: true, full: true },
       sel('position', 'Current position', POS, { required: true }),
-      { key: 'sort_order', label: 'Election / call order', type: 'number', required: true, default: 999, hint: 'Lower numbers appear first; use 1 for the highest-ranked member' },
+      { key: 'sort_order', label: 'Election / call order', type: 'number', required: true, default: 999, min: 0, full: true, list: true, hint: 'Lower numbers appear first. For 10 elected SB members, use 1–10 based on votes received.' },
       sel('salutation', 'Notice salutation', ['Sir', "Ma'am", "Ma'am/Sir"], { default: 'Sir', list: false, hint: 'Used on printable Notice of Session letters' }),
       { key: 'email', label: 'Email', type: 'email' },
       { key: 'phone', label: 'Phone', list: false },

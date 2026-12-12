@@ -65,7 +65,14 @@ function ImagePicker({ id, value, required, onChange }) {
 
 const Field = memo(function Field({ f, value, onChange, options }) {
   const id = `f-${f.key}`;
-  const c = { id, required: f.required, value: value ?? '', onChange: (e) => onChange(f.key, e.target.value) };
+  const c = {
+    id,
+    required: f.required,
+    value: value ?? '',
+    onChange: (e) => onChange(f.key, e.target.value),
+    ...(f.min != null ? { min: f.min } : {}),
+    ...(f.max != null ? { max: f.max } : {}),
+  };
   if (f.type === 'checkbox') {
     return (
       <label className="check">
@@ -108,7 +115,12 @@ const Field = memo(function Field({ f, value, onChange, options }) {
 
 function RecordForm({ fields, options, row, defaults, save, onClose }) {
   const shown = fields.filter((f) => f.form !== false);
-  const [v, setV] = useState(() => Object.fromEntries(shown.map((f) => [f.key, row ? norm(f, row[f.key]) : defaults?.[f.key] ?? f.default ?? ''])));
+  const [v, setV] = useState(() => Object.fromEntries(shown.map((f) => [
+    f.key,
+    row
+      ? (row[f.key] == null ? (f.default ?? '') : norm(f, row[f.key]))
+      : (defaults?.[f.key] ?? f.default ?? ''),
+  ])));
   const onChange = useCallback((k, val) => setV((s) => ({ ...s, [k]: val })), []);
   const submit = (e) => {
     e.preventDefault();
