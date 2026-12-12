@@ -9,7 +9,7 @@ import { Card, Dialog, ErrorMsg, Loading, MemberAvatar, StatusBadge, fmt } from 
 import CrudPage from './CrudPage';
 import VotesPanel from '../components/VotesPanel';
 import { DOC, PARTS } from '../lib/resources';
-import { HINT, MOVEMENT_TARGET, PATH, STATUS, blockers, canAdvance, isFinal, isMember, isStaff, needsRemarks, nextSteps } from '../lib/workflow';
+import { MOVEMENT_TARGET, PATH, STATUS, blockers, canAdvance, hintForMeasure, isFinal, isMember, isStaff, needsRemarks, nextSteps } from '../lib/workflow';
 
 const fmtAt = (d) => (d ? new Date(d).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const rid = (x) => x?.id ?? x;
@@ -115,7 +115,7 @@ export default function MeasureDetail() {
   const fwdBlock = forward ? blockers(m, docs, forward, checks) : [];
   const canFwd = !!forward && allowed.includes(forward);
   const others = allowed.filter((s) => s !== forward);
-  const info = HINT[m.status];
+  const info = hintForMeasure(m);
   const path = PATH[m.type] || PATH.resolution;
   const idx = path.indexOf(m.status);
   const pct = isFinal(m.status) ? 100 : Math.max(6, (Math.max(idx, 0) / (path.length - 1)) * 100);
@@ -303,7 +303,7 @@ export default function MeasureDetail() {
                 <div><span>Priority</span><strong>{m.priority || 'normal'}</strong></div>
                 <div><span>Filed</span><strong>{fmt(m.date_filed)}</strong></div>
                 <div><span>Target date</span><strong>{fmt(m.target_date)}</strong></div>
-                {m.date_approved && <div><span>Approved</span><strong>{fmt(m.date_approved)}</strong></div>}
+                {m.date_approved && <div><span>{m.type === 'resolution' ? 'Adopted' : 'Approved'}</span><strong>{fmt(m.date_approved)}</strong></div>}
                 {m.date_signed && <div><span>Mayor signed</span><strong>{fmt(m.date_signed)}</strong></div>}
                 {m.date_posted && <div><span>Published</span><strong>{fmt(m.date_posted)}</strong></div>}
                 {m.date_effective && <div><span>Effective</span><strong>{fmt(m.date_effective)}</strong></div>}
@@ -311,11 +311,13 @@ export default function MeasureDetail() {
             </Card>
 
             {hasSp && (
-              <Card title="Sangguniang Panlalawigan (SP) Review" subtitle="Mandatory 30-day review under Sec. 56 of RA 7160">
+              <Card title="Sangguniang Panlalawigan (SP) Review" subtitle={m.type === 'resolution' ? 'Optional external review for this resolution' : 'Mandatory 30-day review under Sec. 56 of RA 7160'}>
                 {spOverdue && (
                   <p className="workflow-note ok">
                     <Check size={16} />
-                    <span>30-day SP review period has elapsed ({fmt(m.sp_review_due)}). Under RA 7160 Sec. 56, if no action was taken, the measure is deemed valid and may proceed to posting/publication.</span>
+                    <span>{m.type === 'resolution'
+                      ? `30-day optional SP review period has elapsed (${fmt(m.sp_review_due)}). Record the SP action or archive this resolution if no external action is required.`
+                      : `30-day SP review period has elapsed (${fmt(m.sp_review_due)}). Under RA 7160 Sec. 56, if no action was taken, the measure is deemed valid and may proceed to posting/publication.`}</span>
                   </p>
                 )}
                 <div className="fields">
@@ -548,8 +550,9 @@ export default function MeasureDetail() {
                 Update measure stage
                 <select value={spDlg.next_status} onChange={(e) => setSpDlg({ ...spDlg, next_status: e.target.value })}>
                   <option value="">Keep in SP Review (save notes only)</option>
-                  <option value="published">Valid — Move to Posted/Published</option>
-                  <option value="effective">Valid — Move directly to Effective</option>
+                  {m.type === 'ordinance' && <option value="published">Valid — Move to Posted/Published</option>}
+                  {m.type === 'ordinance' && <option value="effective">Valid — Move directly to Effective</option>}
+                  {m.type === 'resolution' && <option value="archived">Review complete — Archive resolution</option>}
                   <option value="returned">Returned by SP for revision</option>
                   <option value="disapproved">Invalidated / Disapproved by SP</option>
                 </select>
