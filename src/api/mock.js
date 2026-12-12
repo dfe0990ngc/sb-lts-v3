@@ -55,7 +55,7 @@ const db = {
     { id: 'm7', full_name: 'Hon. Carlo Mendoza', position: 'member', salutation: 'Sir', avatar: null },
     { id: 'm8', full_name: 'Hon. Elena Ramos', position: 'member', salutation: "Ma'am", avatar: null },
     { id: 'm9', full_name: 'Hon. Paolo Garcia', position: 'member', salutation: 'Sir', avatar: null },
-    { id: 'm10', full_name: 'Hon. Rina Lopez', position: 'ex_officio_abc', salutation: "Ma'am", avatar: null },
+    { id: 'm10', full_name: 'Hon. Rina Lopez', position: 'ex_officio_lnb', salutation: "Ma'am", avatar: null },
     { id: 'm11', full_name: 'Hon. Marco Villanueva', position: 'ex_officio_sk', salutation: 'Sir', avatar: null },
     { id: 'm12', full_name: 'Michael Ryan D. Bajo', user: 'u2', position: 'secretary', salutation: 'Sir', avatar: null },
   ].map((m) => ({ position: 'member', salutation: 'Sir', status: 'active', avatar: null, ...m })),
@@ -80,7 +80,7 @@ const db = {
     { id: 'd1', title: 'Draft Ordinance: Single-Use Plastics', doc_type: 'draft', measure: 'ms1', file: 'f1', version_no: 2, confidentiality: 'public', status: 'final', document_date: day(-40), physical_location: 'Cabinet A · Folder 12', extracted_text: 'Section 1. Title. This ordinance regulates single-use plastic bags, straws and sachets in public markets. Penalties: P1,000 for first offense.' },
     { id: 'd2', title: 'Committee Report: Plastics Regulation', doc_type: 'committee_report', measure: 'ms1', file: 'f2', version_no: 1, confidentiality: 'public', status: 'final', document_date: day(-8), physical_location: 'Cabinet A · Folder 12', extracted_text: 'The Committee on Environment recommends favorable action with amendments on the penalty schedule and the transition period.' },
     { id: 'd3', title: 'Draft: Tourism Development Fee', doc_type: 'draft', measure: 'ms2', file: 'f3', version_no: 1, confidentiality: 'public', status: 'draft', document_date: day(-44), extracted_text: 'An ordinance imposing an environmental fee on visitors to tourism sites to fund conservation and waste management.' },
-    { id: 'd4', title: 'Signed Ordinance: Local Traffic Code Amendment', doc_type: 'signed_copy', measure: 'ms4', file: 'f4', version_no: 1, confidentiality: 'public', status: 'final', document_date: day(-9), physical_location: 'SP Transmittal Binder 2026', extracted_text: 'Approved and signed ordinance transmitted to the Sangguniang Panlalawigan of Davao del Sur for review.' },
+    { id: 'd4', title: 'Signed Ordinance: Local Traffic Code Amendment', doc_type: 'signed_ordinance', measure: 'ms4', author: 'm4', file: 'f4', version_no: 1, confidentiality: 'public', status: 'final', document_date: day(-9), physical_location: 'SP Transmittal Binder 2026', extracted_text: 'Approved and signed ordinance transmitted to the Sangguniang Panlalawigan of Davao del Sur for review.' },
     { id: 'd5', title: 'Committee Report: Disaster Risk Fund Ordinance', doc_type: 'committee_report', measure: 'ms8', file: 'f5', version_no: 1, confidentiality: 'public', status: 'final', document_date: day(-11), extracted_text: 'Joint Committee on Finance and Planning recommends approval on Second Reading.' },
     { id: 'd6', title: 'Draft: Ecological Solid Waste Support Ordinance', doc_type: 'draft', measure: 'ms7', file: 'f6', version_no: 1, confidentiality: 'public', status: 'final', document_date: day(-10), extracted_text: 'Support to Ecological Solid Waste Management and prescribing penalties for violation thereof.' },
   ],
@@ -145,7 +145,9 @@ Object.assign(db, {
   lt_settings: [{ id: 1, lgu_name: 'Municipality of Sta. Cruz', province: 'Davao del Sur', ref_format: '{TYPE}-{YYYY}-{SEQ4}', barangay_review_days: 30 }],
   lt_document_types: [
     { id: 'dt1', name: 'Committee Report', code: 'committee_report', applies_to: 'ordinance', is_active: true },
-    { id: 'dt2', name: 'SP Review Resolution', code: 'sp_review_action', applies_to: 'ordinance', is_active: true },
+    { id: 'dt2', name: 'Signed Ordinance', code: 'signed_ordinance', applies_to: 'ordinance', is_active: true },
+    { id: 'dt3', name: 'Signed Resolution', code: 'signed_resolution', applies_to: 'resolution', is_active: true },
+    { id: 'dt4', name: 'SP Review Resolution', code: 'sp_review_action', applies_to: 'resolution', is_active: true },
   ],
   lt_document_movements: [
     { id: 'mv1', measure: 'ms1', document: 'd1', from_unit: 'Office of the Sangguniang Bayan (Secretariat)', to_unit: 'SB Committee', date_out: day(-30), date_received: day(-29), released_by: 'Michael Ryan D. Bajo', received_by: 'Committee on Environment', remarks: 'Referred for committee hearing' },

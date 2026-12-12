@@ -126,6 +126,8 @@ export default function MeasureDetail() {
     const openRef = (checks.referrals || []).find((r) => !r.report_document && ['open', 'overdue'].includes(r.status)) || (checks.referrals || [])[0];
     const labels = {
       committee_report: `Committee Report — ${m.reference_no}`,
+      signed_ordinance: `Signed Ordinance — ${m.reference_no}`,
+      signed_resolution: `Signed Resolution — ${m.reference_no}`,
       signed_copy: `Signed Copy — ${m.reference_no}`,
       draft: `Draft — ${m.reference_no}`,
     };
@@ -149,8 +151,8 @@ export default function MeasureDetail() {
     }
     if (msg.includes('signed copy') && canAttachDoc) {
       return (
-        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => openQuickAttach('signed_copy')}>
-          <FileUp size={14} /> Upload signed copy PDF
+        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => openQuickAttach(m.type === 'resolution' ? 'signed_resolution' : 'signed_ordinance')}>
+          <FileUp size={14} /> Upload signed {m.type === 'resolution' ? 'resolution' : 'ordinance'} PDF
         </button>
       );
     }
@@ -400,7 +402,7 @@ export default function MeasureDetail() {
               defaults: {
                 confidentiality: 'public',
                 ...(m.status === 'in_committee' ? { doc_type: 'committee_report' } : {}),
-                ...(m.status === 'transmitted' ? { doc_type: 'signed_copy' } : {}),
+                ...(m.status === 'transmitted' ? { doc_type: m.type === 'resolution' ? 'signed_resolution' : 'signed_ordinance' } : {}),
               },
             }}
           />
@@ -420,7 +422,7 @@ export default function MeasureDetail() {
       <Dialog
         open={!!attachDlg}
         onClose={() => setAttachDlg(null)}
-        title={attachDlg?.doc_type === 'committee_report' ? 'Attach Committee Report PDF' : attachDlg?.doc_type === 'signed_copy' ? 'Upload Signed Copy PDF' : 'Attach Measure PDF'}
+        title={attachDlg?.doc_type === 'committee_report' ? 'Attach Committee Report PDF' : ['signed_copy', 'signed_ordinance', 'signed_resolution'].includes(attachDlg?.doc_type) ? 'Upload Signed Copy PDF' : 'Attach Measure PDF'}
         subtitle={`${m.reference_no} — ${m.title}`}
       >
         {attachDlg && (
@@ -434,7 +436,8 @@ export default function MeasureDetail() {
               <select value={attachDlg.doc_type} onChange={(e) => setAttachDlg({ ...attachDlg, doc_type: e.target.value })}>
                 <option value="committee_report">Committee report</option>
                 <option value="draft">Draft</option>
-                <option value="signed_copy">Signed copy</option>
+                <option value={m.type === 'resolution' ? 'signed_resolution' : 'signed_ordinance'}>{m.type === 'resolution' ? 'Signed resolution' : 'Signed ordinance'}</option>
+                <option value="signed_copy">Signed copy (legacy)</option>
                 <option value="sp_review_action">SP review action</option>
                 <option value="other">Other</option>
               </select>

@@ -59,7 +59,7 @@ async function main() {
     { full_name: 'Hon. Carlo Mendoza', position: 'member', salutation: 'Sir' },
     { full_name: 'Hon. Elena Ramos', position: 'member', salutation: "Ma'am" },
     { full_name: 'Hon. Paolo Garcia', position: 'member', salutation: 'Sir' },
-    { full_name: 'Hon. Rina Lopez', position: 'ex_officio_abc', salutation: "Ma'am" },
+    { full_name: 'Hon. Rina Lopez', position: 'ex_officio_lnb', salutation: "Ma'am" },
     { full_name: 'Hon. Marco Villanueva', position: 'ex_officio_sk', salutation: 'Sir' },
     { full_name: 'Michael Ryan D. Bajo', position: 'secretary', salutation: 'Sir', email: 'secretariat@stacruz-sis.site', user: uSec.id },
   ];

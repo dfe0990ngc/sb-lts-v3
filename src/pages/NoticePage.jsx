@@ -154,7 +154,7 @@ export default function NoticePage() {
   const allMembers = mem.data?.data || [];
   const recipients = useMemo(() => {
     const list = allMembers.filter((m) => m.position !== 'secretary');
-    const orderPos = { vice_mayor: 0, member: 1, ex_officio_abc: 2, ex_officio_sk: 3 };
+    const orderPos = { vice_mayor: 0, member: 1, ex_officio_lnb: 2, ex_officio_ipmr: 3, ex_officio_sk: 4 };
     return [...list].sort((x, y) => (orderPos[x.position] ?? 9) - (orderPos[y.position] ?? 9) || x.full_name.localeCompare(y.full_name));
   }, [allMembers]);
 

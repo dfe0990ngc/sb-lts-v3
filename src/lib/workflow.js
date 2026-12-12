@@ -118,7 +118,12 @@ export function blockers(m, docs, to, c = {}) {
   if (to === 'calendared' && !docs.length) out.push('Attach the required documents first.');
   const hasCommitteeReport = docs.some((d) => d.doc_type === 'committee_report') || (c.referrals || []).some((r) => !!r.report_document);
   if (to === 'committee_report' && !hasCommitteeReport) out.push('Attach the committee report document.');
-  if (to === 'signed' && !docs.some((d) => d.doc_type === 'signed_copy')) out.push('Upload the signed copy.');
+  if (to === 'signed') {
+    const signedTypes = m?.type === 'resolution'
+      ? ['signed_resolution', 'signed_copy']
+      : ['signed_ordinance', 'signed_copy'];
+    if (!docs.some((d) => signedTypes.includes(d.doc_type))) out.push('Upload the signed copy.');
+  }
   return out;
 }
 

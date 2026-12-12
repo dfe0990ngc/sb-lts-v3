@@ -35,13 +35,13 @@ const AGENDA = {
     { key: 'remarks', label: 'Remarks', type: 'textarea', list: false, full: true },
   ],
 };
-const POS = ['vice_mayor', 'member', 'ex_officio_abc', 'ex_officio_sk', 'secretary'];
+const POS = ['vice_mayor', 'member', 'ex_officio_lnb', 'ex_officio_ipmr', 'ex_officio_sk', 'secretary'];
 export const DOC = {
   title: 'Documents',
   collection: 'lt_documents',
   sort: '-document_date',
   fileField: 'file',
-  searchFields: ['title', 'extracted_text', 'doc_type', 'physical_location', 'measure.reference_no', 'measure.title'],
+  searchFields: ['title', 'extracted_text', 'doc_type', 'physical_location', 'author.full_name', 'measure.reference_no', 'measure.title'],
   roles: { view: ALL, create: S, update: S, delete: S },
   onFile: async (file) => ({ extracted_text: await pdfText(file) }),
   beforeSave: async (b, old, user) => {
@@ -63,7 +63,7 @@ export const DOC = {
     const prevFile = old?.file?.id ?? old?.file;
     const nextFile = saved?.file?.id ?? saved?.file ?? body?.file;
     const action = !id
-      ? (docType === 'committee_report' ? 'Committee report attached' : docType === 'signed_copy' ? 'Signed copy uploaded' : 'Document attached')
+      ? (docType === 'committee_report' ? 'Committee report attached' : ['signed_copy', 'signed_ordinance', 'signed_resolution'].includes(docType) ? 'Signed copy uploaded' : 'Document attached')
       : (nextFile && nextFile !== prevFile ? 'New document version uploaded' : null);
     if (!action) return;
     await api.logHistory({
@@ -75,9 +75,10 @@ export const DOC = {
   },
   fields: [
     { key: 'title', label: 'Document title', required: true, full: true },
-    sel('doc_type', 'Type', ['draft', 'committee_report', 'signed_copy', 'sp_review_action', 'minutes', 'agenda', 'other'], { required: true }),
+    sel('doc_type', 'Type', ['draft', 'committee_report', 'signed_ordinance', 'signed_resolution', 'signed_copy', 'sp_review_action', 'minutes', 'agenda', 'other'], { required: true }),
     sel('confidentiality', 'Access level', ['public', 'internal', 'restricted'], { default: 'internal' }),
     rel('measure', 'Measure', 'lt_measures', 'reference_no'),
+    rel('author', 'Author', 'lt_members', 'full_name', { list: false, hint: 'For archived or uploaded measures' }),
     rel('session', 'Session', 'lt_sessions', 'session_no', { list: false }),
     rel('committee', 'Committee', 'lt_committees', 'name', { list: false }),
     rel('barangay_submission', 'Barangay submission', 'lt_barangay_submissions', 'title', { list: false }),

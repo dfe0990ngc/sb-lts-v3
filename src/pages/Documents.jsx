@@ -16,7 +16,7 @@ import CrudPage from './CrudPage';
 
 const TYPES = DOC.fields.find((f) => f.key === 'doc_type').options;
 const nice = (s) => String(s || '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
-const blank = { title: '', doc_type: 'committee_report', confidentiality: 'internal', document_date: '', measure: '', session: '', committee: '', physical_location: '', file: null };
+const blank = { title: '', doc_type: 'committee_report', confidentiality: 'internal', document_date: '', author: '', measure: '', session: '', committee: '', physical_location: '', file: null };
 
 // Direct upload (committee reports, minutes, agendas…). Stored in lt_documents as internal; measure attachments are forced public.
 function Upload({ open, onClose }) {
@@ -33,6 +33,7 @@ function Upload({ open, onClose }) {
         status: 'final',
         document_date: v.document_date || null,
         measure: v.measure || null,
+        author: v.author || null,
         session: v.session || null,
         committee: v.committee || null,
         physical_location: v.physical_location || null,
@@ -87,6 +88,11 @@ function Upload({ open, onClose }) {
         <label>
           Committee (optional)
           <RelSelect collection="lt_committees" labelField="name" value={v.committee} onChange={(x) => setV({ ...v, committee: x })} />
+        </label>
+        <label>
+          Author (optional)
+          <RelSelect collection="lt_members" labelField="full_name" value={v.author} onChange={(x) => setV({ ...v, author: x })} />
+          <span className="field-hint">Use for archived measures that are not tracked in this system.</span>
         </label>
         <label>
           Document date
@@ -148,7 +154,7 @@ export default function Documents() {
   const list = useQuery({
     queryKey: ['documents', 'page', filter ?? null, page, size],
     placeholderData: keepPreviousData,
-    queryFn: () => api.items('lt_documents', { fields: 'id,title,doc_type,confidentiality,status,version_no,document_date,file,measure,session,committee,physical_location', filter, sort: '-document_date', limit: size, page, meta: 'filter_count' }),
+    queryFn: () => api.items('lt_documents', { fields: 'id,title,doc_type,confidentiality,status,version_no,document_date,file,measure,author.full_name,session,committee,physical_location', filter, sort: '-document_date', limit: size, page, meta: 'filter_count' }),
     select: (r) => ({ rows: r.data, total: r.meta?.filter_count ?? r.data.length }),
   });
   const data = list.data?.rows ?? [];

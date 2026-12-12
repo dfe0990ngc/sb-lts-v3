@@ -200,7 +200,7 @@ export default function LiveSession() {
   }
 
   const attOf = new Map(rows.map((a) => [rid(a.member), a.status]));
-  // Under Philippine LGC (RA 7160 Sec. 446 & 53), Vice-Mayor, SB Members, and Ex-Officio (ABC & SK) count toward quorum; Secretary does not.
+  // Under Philippine LGC, Vice-Mayor, SB Members, and Ex-Officio (LNB, IPMR & SK) count toward quorum; Secretary does not.
   const votingMembers = all.filter((m) => m.position !== 'secretary');
   const need = Math.floor(votingMembers.length / 2) + 1;
   const present = votingMembers.filter((m) => ['present', 'late'].includes(attOf.get(m.id))).length;
@@ -511,7 +511,7 @@ export default function LiveSession() {
       {note && <p role="status" className="workflow-note ok"><Check size={16} /><span>{note}</span></p>}
 
       {showAtt && (
-        <Card title="Roll Call & Attendance" subtitle="Tap each member's status. Ex-officio ABC & SK members count toward quorum.">
+        <Card title="Roll Call & Attendance" subtitle="Tap each member's status. Ex-officio LNB, IPMR & SK members count toward quorum.">
           {renderAttendanceList()}
         </Card>
       )}

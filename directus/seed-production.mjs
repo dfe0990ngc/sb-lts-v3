@@ -45,7 +45,9 @@ const STATUSES = [
 const DOC_TYPES = [
   ['Draft Measure', 'draft', 'general'],
   ['Committee Report', 'committee_report', 'ordinance'],
-  ['Signed Copy', 'signed_copy', 'ordinance'],
+  ['Signed Ordinance', 'signed_ordinance', 'ordinance'],
+  ['Signed Resolution', 'signed_resolution', 'resolution'],
+  ['Signed Ordinance (Legacy)', 'signed_copy', 'ordinance'],
   ['SP Review Resolution', 'sp_review_action', 'ordinance'],
   ['Session Minutes', 'minutes', 'session'],
   ['Order of Business / Agenda', 'agenda', 'session'],
@@ -76,10 +78,16 @@ export async function runProductionSeed() {
   }
 
   console.log('3. Seeding lt_document_types...');
-  const existingTypes = new Set((await get('/items/lt_document_types?limit=-1')).map((t) => t.code));
+  const existingTypeRows = await get('/items/lt_document_types?limit=-1');
+  const existingTypes = new Set(existingTypeRows.map((t) => t.code));
   for (const [name, code, applies_to] of DOC_TYPES) {
     if (!existingTypes.has(code)) {
       await post('/items/lt_document_types', { name, code, applies_to, is_active: true });
+      continue;
+    }
+    const existing = existingTypeRows.find((t) => t.code === code);
+    if (existing && (existing.name !== name || existing.applies_to !== applies_to)) {
+      await patch(`/items/lt_document_types/${existing.id}`, { name, applies_to, is_active: true });
     }
   }
 
