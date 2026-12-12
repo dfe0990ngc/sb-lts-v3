@@ -165,7 +165,7 @@ dialog.form-lg{width:min(760px,94vw)}
 .live-bar small{color:#c3e4d7;display:block;font-size:12.5px;margin-top:2px}
 .live-badge{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:99px;background:rgba(181,227,203,.18);color:#d7f5e6;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-right:8px}
 .live-grid{display:grid;grid-template-columns:minmax(310px,390px) minmax(0,1fr);gap:18px;align-items:start;flex:1}
-.live-grid>div>.card,.live-list{margin-bottom:0}
+.live-grid>div>.card,.live-list{margin-bottom:0;box-shadow: none;border: none;}
 .live-items{list-style:none;margin:0;padding:0;display:grid;gap:3px;max-height:calc(100dvh - 250px);overflow:auto}
 .live-items button{display:flex;align-items:flex-start;gap:9px;width:100%;text-align:left;padding:10px 11px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
 .live-items button:hover{background:var(--soft)}.live-items button.on{background:var(--tint);box-shadow:inset 3px 0 var(--green);font-weight:600}.live-items .st{color:var(--faint);padding-top:2px;flex:0 0 auto}.live-items .st.ok{color:#2f855a}
@@ -187,7 +187,7 @@ dialog.form-lg{width:min(760px,94vw)}
 .live-stage.projection-window{height:100dvh;min-height:0;overflow:hidden;padding:0;background-color:#ffffff;background-size:cover;background-position:center;background-repeat:no-repeat}
 .projection-header,.projection-footer{width:100%;display:flex;justify-content: end;flex:0 0 auto;pointer-events:none}
 .projection-header{border: none; border-bottom: lightgray solid thin; align-items:flex-start;padding:18px 32px; position: sticky; top: 0;background-color: white;}
-.projection-header-inner{width:min(100%,100%);min-height:72px;display:grid;grid-template-columns:72px minmax(0,1fr) 72px;align-items:center;gap:14px;text-align:center;color:#fff;text-shadow:0 2px 4px rgba(0,0,0,.55)}
+.projection-header-inner{width:min(100%,100%);min-height:72px;display:grid;grid-template-columns:minmax(0,1fr) 72px;align-items:center;gap:14px;text-align:center;color:#fff;text-shadow:0 2px 4px rgba(0,0,0,.55)}
 .projection-logo{display:block;object-fit:contain;flex:0 0 auto}
 .projection-logo-municipal{width:72px;height:72px}
 .projection-logo-sb,.projection-logo-vmo{width:72px;height:72px}
@@ -246,7 +246,7 @@ dialog.form-lg{width:min(760px,94vw)}
 @media (max-width:980px){
   .live-stage.projection-window>.live-grid{width:calc(100% - 24px);margin:8px 12px}
   .projection-header{padding:8px 12px 4px}
-  .projection-header-inner{grid-template-columns:56px minmax(0,1fr) 116px;min-height:64px;gap:8px}
+  .projection-header-inner{grid-template-columns:minmax(0,1fr) 56px;min-height:64px;gap:8px}
   .projection-logo-municipal{width:56px;height:56px}
   .projection-logo-sb,.projection-logo-vmo{width:50px;height:50px}
   .projection-header-seals{gap:8px}

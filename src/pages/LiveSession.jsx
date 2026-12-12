@@ -473,10 +473,7 @@ export default function LiveSession() {
         <header className="projection-header" aria-label="Session header">
           <div className="projection-header-inner">
             <img className="projection-logo projection-logo-municipal" src="/logos/municipal-logo.png" alt="Municipal seal" style={{scale: "1.1"}} />
-            <div className="projection-header-seals">
-              <img className="projection-logo projection-logo-sb" src="/logos/sb-logo.png" alt="Sangguniang Bayan seal" style={{scale: "1.5"}} />
-              {/* <img className="projection-logo projection-logo-vmo" src="/logos/vmo-logo.png" alt="Vice Mayor's Office seal" /> */}
-            </div>
+            <img className="projection-logo projection-logo-sb" src="/logos/sb-logo.png" alt="Sangguniang Bayan seal" style={{scale: "1.5"}} />
           </div>
         </header>
       )}
