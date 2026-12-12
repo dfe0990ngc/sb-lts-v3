@@ -98,7 +98,7 @@ function Upload({ open, onClose }) {
           Document date
           <input type="date" value={v.document_date} onChange={set('document_date')} />
         </label>
-        <label>
+        <label className="span2">
           Physical location (optional)
           <input placeholder="e.g. Cabinet B · Binder 3" value={v.physical_location} onChange={set('physical_location')} />
         </label>
