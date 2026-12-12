@@ -435,8 +435,8 @@ export default function LiveSession() {
       {!projected && <header className="live-bar">
         <div className="live-bar-title">
           <div className="live-bar-logos" aria-label="Municipal government logos">
-            <img src="/logos/municipal-logo.png" alt="Municipal seal" />
-            <img src="/logos/sb-logo.png" alt="Sangguniang Bayan seal" />
+            <img style={{ scale: '1.1'}} src="/logos/municipal-logo.png" alt="Municipal seal" />
+            <img style={{scale: '1.5'}} src="/logos/sb-logo.png" alt="Sangguniang Bayan seal" />
             <img src="/logos/vmo-logo.png" alt="Vice Mayor's Office seal" />
           </div>
           <div>
@@ -528,7 +528,7 @@ export default function LiveSession() {
         <div>
           {cur ? (
             <Card
-              title={`${tag(sec)} ${sec.label}`}
+              // title={`${tag(sec)} ${sec.label}`}
               subtitle={`Item ${idx + 1} of ${items.length}${cur.result !== 'pending' ? ` · Recorded: ${nice(cur.result)}` : ''}`}
               actions={cur.result !== 'pending' && <span className="badge" style={{ '--c': '#2f855a' }}>{nice(cur.result)}</span>}
             >
