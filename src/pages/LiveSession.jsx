@@ -407,7 +407,7 @@ export default function LiveSession() {
     <>
       <div className="row between" style={{ marginTop: 0 }}>
         <span className="muted small">{present} of {votingMembers.length} voting members present ({need} needed for quorum)</span>
-        {present < votingMembers.length && (
+        {!projected && present < votingMembers.length && (
           <button type="button" className="btn ghost sm" disabled={act.isPending} onClick={markAllPresent}>
             <Users size={14} /> Mark remaining present
           </button>
@@ -425,20 +425,30 @@ export default function LiveSession() {
                   <small className="muted">· {POSITION_LABEL[x.position] || nice(x.position)}</small>
                 </span>
               </span>
-              <span className="seg" role="group" aria-label={`Attendance for ${x.full_name}`}>
-                {ATT.map((a) => (
-                  <button
-                    key={a}
-                    type="button"
-                    className={a === 'present' || a === 'late' ? 'yea' : 'absent'}
-                    aria-pressed={c === a}
-                    disabled={act.isPending}
-                    onClick={() => mark(x.id, a)}
-                  >
-                    {a}
-                  </button>
-                ))}
-              </span>
+              {projected ? (
+                <span
+                  className={`attendance-badge ${c || 'absent'}`}
+                  role="status"
+                  aria-label={`Attendance for ${x.full_name}: ${c || 'unmarked'}`}
+                >
+                  {c || 'unmarked'}
+                </span>
+              ) : (
+                <span className="seg" role="group" aria-label={`Attendance for ${x.full_name}`}>
+                  {ATT.map((a) => (
+                    <button
+                      key={a}
+                      type="button"
+                      className={a === 'present' || a === 'late' ? 'yea' : 'absent'}
+                      aria-pressed={c === a}
+                      disabled={act.isPending}
+                      onClick={() => mark(x.id, a)}
+                    >
+                      {a}
+                    </button>
+                  ))}
+                </span>
+              )}
             </li>
           );
         })}

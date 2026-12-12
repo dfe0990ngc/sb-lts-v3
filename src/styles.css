@@ -234,6 +234,26 @@ dialog.form-lg{width:min(760px,94vw)}
 .live-stage.projection-window .attendance-list li{align-items:center;min-height:58px;font-size:clamp(14px,1.1vw,18px)}
 .live-stage.projection-window .attendance-list .seg button{min-height:44px;padding:.45rem .7rem;font-size:clamp(12px,.9vw,16px)}
 .live-stage.projection-window div.projection-attendance{width:min(96%,1500px);max-height:calc(100dvh - 330px);overflow-y:auto;overflow-x:hidden;margin:12px auto}
+.live-stage.projection-window .attendance-badge{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:110px;
+  min-height:42px;
+  padding:.45rem .9rem;
+  border-radius:99px;
+  color:#fff;
+  background:#718096;
+  font-size:clamp(13px,.95vw,17px);
+  font-weight:800;
+  text-transform:capitalize;
+  border:2px solid transparent;
+}
+.live-stage.projection-window .attendance-badge.present{background:#2f855a}
+.live-stage.projection-window .attendance-badge.late{background:#b7791f}
+.live-stage.projection-window .attendance-badge.excused{background:#315b80}
+.live-stage.projection-window .attendance-badge.absent,
+.live-stage.projection-window .attendance-badge.unmarked{background:#718096}
 /* .live-stage.projection-window .card p,.live-stage.projection-window .card .fields,.live-stage.projection-window .card .workflow-note{overflow:hidden} */
 @media (min-width:1600px) and (min-height:900px){
   .live-stage.projection-window>.live-grid{height:calc(100dvh - 192px)}
