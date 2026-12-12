@@ -238,14 +238,14 @@ dialog.form-lg{width:min(760px,94vw)}
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  min-width:110px;
+  /* min-width:110px;
   min-height:42px;
-  padding:.45rem .9rem;
+  padding: 8px 32px; */
   border-radius:99px;
   color:#fff;
   background:#718096;
   font-size:clamp(13px,.95vw,17px);
-  font-weight:800;
+  font-weight:medium;
   text-transform:capitalize;
   border:2px solid transparent;
 }

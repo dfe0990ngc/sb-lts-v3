@@ -430,6 +430,7 @@ export default function LiveSession() {
                   className={`attendance-badge ${c || 'absent'}`}
                   role="status"
                   aria-label={`Attendance for ${x.full_name}: ${c || 'unmarked'}`}
+                  style={{ marginRight: "auto", minWidth: 80, textAlign: 'center' }}
                 >
                   {c || 'unmarked'}
                 </span>
