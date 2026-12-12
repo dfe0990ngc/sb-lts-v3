@@ -50,18 +50,18 @@ async function main() {
 
   console.log('7. Seeding SB members & committees...');
   const membersInput = [
-    { full_name: 'Hon. Charlotte Fernandez Gallego', position: 'vice_mayor', salutation: "Ma'am", email: 'vice@stacruz-sis.site', user: uVice.id },
-    { full_name: 'Hon. Maria Santos', position: 'member', salutation: "Ma'am", email: 'member@stacruz-sis.site', user: uMem.id },
-    { full_name: 'Hon. Jose Reyes', position: 'member', salutation: 'Sir', email: 'chair@stacruz-sis.site', user: uChair.id },
-    { full_name: 'Hon. Liza Cruz', position: 'member', salutation: "Ma'am" },
-    { full_name: 'Hon. Ramon Dela Peña', position: 'member', salutation: 'Sir' },
-    { full_name: 'Hon. Teresa Bautista', position: 'member', salutation: "Ma'am" },
-    { full_name: 'Hon. Carlo Mendoza', position: 'member', salutation: 'Sir' },
-    { full_name: 'Hon. Elena Ramos', position: 'member', salutation: "Ma'am" },
-    { full_name: 'Hon. Paolo Garcia', position: 'member', salutation: 'Sir' },
-    { full_name: 'Hon. Rina Lopez', position: 'ex_officio_lnb', salutation: "Ma'am" },
-    { full_name: 'Hon. Marco Villanueva', position: 'ex_officio_sk', salutation: 'Sir' },
-    { full_name: 'Michael Ryan D. Bajo', position: 'secretary', salutation: 'Sir', email: 'secretariat@stacruz-sis.site', user: uSec.id },
+    { sort_order: 0, full_name: 'Hon. Charlotte Fernandez Gallego', position: 'vice_mayor', salutation: "Ma'am", email: 'vice@stacruz-sis.site', user: uVice.id },
+    { sort_order: 1, full_name: 'Hon. Maria Santos', position: 'member', salutation: "Ma'am", email: 'member@stacruz-sis.site', user: uMem.id },
+    { sort_order: 2, full_name: 'Hon. Jose Reyes', position: 'member', salutation: 'Sir', email: 'chair@stacruz-sis.site', user: uChair.id },
+    { sort_order: 3, full_name: 'Hon. Liza Cruz', position: 'member', salutation: "Ma'am" },
+    { sort_order: 4, full_name: 'Hon. Ramon Dela Peña', position: 'member', salutation: 'Sir' },
+    { sort_order: 5, full_name: 'Hon. Teresa Bautista', position: 'member', salutation: "Ma'am" },
+    { sort_order: 6, full_name: 'Hon. Carlo Mendoza', position: 'member', salutation: 'Sir' },
+    { sort_order: 7, full_name: 'Hon. Elena Ramos', position: 'member', salutation: "Ma'am" },
+    { sort_order: 8, full_name: 'Hon. Paolo Garcia', position: 'member', salutation: 'Sir' },
+    { sort_order: 9, full_name: 'Hon. Rina Lopez', position: 'ex_officio_lnb', salutation: "Ma'am" },
+    { sort_order: 10, full_name: 'Hon. Marco Villanueva', position: 'ex_officio_sk', salutation: 'Sir' },
+    { sort_order: 999, full_name: 'Michael Ryan D. Bajo', position: 'secretary', salutation: 'Sir', email: 'secretariat@stacruz-sis.site', user: uSec.id },
   ];
 
   const mByName = {};

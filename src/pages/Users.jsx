@@ -39,6 +39,7 @@ export default function Users() {
           await api.create('lt_members', {
             user: res.data.id,
             full_name: `${f.first_name} ${f.last_name}`,
+            sort_order: 999,
             email: f.email,
             position: rk === 'presiding_officer' ? 'vice_mayor' : 'member',
             status: 'active',

@@ -28,7 +28,7 @@ export const Tally = memo(function Tally({ t }) {
 export default memo(function VoteGrid({ measureId, sessionId, readingNo, canEdit }) {
   const qc = useQueryClient();
   const { user } = useAuth();
-  const members = useQuery({ queryKey: ['live', 'members'], queryFn: () => api.items('lt_members', { filter: { status: { _eq: 'active' } }, limit: -1 }), select: (r) => r.data });
+  const members = useQuery({ queryKey: ['live', 'members'], queryFn: () => api.items('lt_members', { filter: { status: { _eq: 'active' } }, sort: 'sort_order', limit: -1 }), select: (r) => r.data });
   const att = useQuery({ queryKey: ['live', sessionId, 'att'], queryFn: () => api.items('lt_attendance', { filter: { session: { _eq: sessionId } }, limit: -1 }), select: (r) => r.data });
   const votes = useQuery({ queryKey: ['votes', measureId, sessionId, readingNo], queryFn: () => api.items('lt_votes', { filter: { measure: { _eq: measureId }, session: { _eq: sessionId }, reading_no: { _eq: readingNo } }, limit: -1 }), select: (r) => r.data });
   const refresh = () => ['votes', 'crud', 'votes-all', 'history'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));

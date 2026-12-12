@@ -80,4 +80,4 @@ export function useUpdateUser() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: ({ id, body }) => api.updateUser(id, body), onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }) });
 }
-export const useMyMember = (uid) => useQuery({ queryKey: ['my-member', uid], staleTime: 5 * 60_000, queryFn: () => api.items('lt_members', { filter: { user: { _eq: uid } }, limit: 1 }), select: (r) => r.data[0] ?? null });
+export const useMyMember = (uid) => useQuery({ queryKey: ['my-member', uid], staleTime: 5 * 60_000, queryFn: () => api.items('lt_members', { filter: { user: { _eq: uid } }, sort: 'sort_order', limit: 1 }), select: (r) => r.data[0] ?? null });

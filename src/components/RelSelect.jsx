@@ -9,7 +9,7 @@ export const PAGE = 25;
 
 const DEFAULT_SEARCH_FIELDS = {
   lt_measures: ['reference_no', 'title', 'summary', 'author.full_name'],
-  lt_members: ['full_name', 'position', 'email'],
+  lt_members: ['full_name', 'position', 'email', 'sort_order'],
   lt_documents: ['title', 'extracted_text', 'doc_type', 'physical_location'],
   lt_sessions: ['session_no', 'type', 'venue', 'date'],
   lt_committees: ['name', 'description', 'chair.full_name'],
@@ -20,7 +20,7 @@ const DEFAULT_SEARCH_FIELDS = {
   directus_users: ['first_name', 'last_name', 'email'],
 };
 
-const fieldsOf = (label, sub) => ['id', label, sub].filter(Boolean).join(',');
+const fieldsOf = (label, sub, collection) => ['id', label, sub, collection === 'lt_members' ? 'sort_order' : null].filter(Boolean).join(',');
 const text = (o, label, sub) => (sub && o[sub] ? `${o[label]} — ${String(o[sub]).slice(0, 70)}` : String(o[label] ?? o.id));
 
 // System-wide searchable multi-keyword combobox (AND-token full-text filter across all indexed fields).
@@ -47,7 +47,7 @@ export default memo(function RelSelect({ collection, labelField, sub, value, onC
     queryKey: ['rel-one', collection, value],
     enabled: !!value,
     staleTime: 5 * 60_000,
-    queryFn: () => api.item(collection, value, { fields: fieldsOf(labelField, sub) }),
+    queryFn: () => api.item(collection, value, { fields: fieldsOf(labelField, sub, collection) }),
     select: (r) => r.data,
   });
 
@@ -56,7 +56,12 @@ export default memo(function RelSelect({ collection, labelField, sub, value, onC
     enabled: open,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
-    queryFn: () => api.items(collection, { filter: effectiveFilter, fields: fieldsOf(labelField, sub), limit: PAGE }),
+    queryFn: () => api.items(collection, {
+      filter: effectiveFilter,
+      fields: fieldsOf(labelField, sub, collection),
+      sort: collection === 'lt_members' ? 'sort_order' : undefined,
+      limit: PAGE,
+    }),
     select: (r) => r.data,
   });
 

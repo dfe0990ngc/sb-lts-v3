@@ -127,14 +127,15 @@ const MOVEMENTS = {
 
 export const RESOURCES = [
   {
-    path: '/members', title: 'Members', collection: 'lt_members', sort: 'full_name', roles: internalCrud, titleOf: (r) => r.full_name,
-    searchFields: ['full_name', 'position', 'email', 'phone'],
+    path: '/members', title: 'Members', collection: 'lt_members', sort: 'sort_order', roles: internalCrud, titleOf: (r) => r.full_name,
+    searchFields: ['full_name', 'position', 'email', 'phone', 'sort_order'],
     card: C.MemberCard, enrich: C.enrichMembers, insights: C.MembersInsight, insight: C.MemberInsight,
     parts: [{ cfg: 'memberTerms', key: 'member' }, { cfg: 'committeeMembers', key: 'member' }, { cfg: 'authored', key: 'author' }],
     fields: [
       { key: 'avatar', label: 'Member photo / avatar', type: 'image', list: false, full: true, hint: 'Uploaded to Directus 11 Files (PNG, JPG, WebP)' },
       { key: 'full_name', label: 'Full name', required: true, full: true },
       sel('position', 'Current position', POS, { required: true }),
+      { key: 'sort_order', label: 'Election / call order', type: 'number', required: true, default: 999, hint: 'Lower numbers appear first; use 1 for the highest-ranked member' },
       sel('salutation', 'Notice salutation', ['Sir', "Ma'am", "Ma'am/Sir"], { default: 'Sir', list: false, hint: 'Used on printable Notice of Session letters' }),
       { key: 'email', label: 'Email', type: 'email' },
       { key: 'phone', label: 'Phone', list: false },

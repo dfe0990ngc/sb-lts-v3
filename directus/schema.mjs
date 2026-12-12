@@ -79,6 +79,7 @@ const COLLECTIONS = [
       m2o('avatar', { interface: 'file-image' }),
       str('full_name', { required: true }),
       str('position', { required: true }),
+      int('sort_order', { default: 999 }),
       str('salutation', { default: 'Sir' }),
       str('email'),
       str('phone'),

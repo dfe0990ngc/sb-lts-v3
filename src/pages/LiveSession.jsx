@@ -35,7 +35,9 @@ export default function LiveSession() {
   const [projector, setProjector] = useState(true);
   const [fsNote, setFsNote] = useState('');
   const [projectionDefault, setProjectionDefault] = useState(true);
-  const [projectionExited, setProjectionExited] = useState(false);
+  const [projectionExited, setProjectionExited] = useState(
+    projected && window.localStorage.getItem(`lt-live-exit-${id}`) === '1'
+  );
   const [ceremony, setCeremony] = useState(null);
   const [ceremonyPathIndex, setCeremonyPathIndex] = useState(0);
   const lastAutoCeremonyRef = useRef(null);
@@ -69,7 +71,7 @@ export default function LiveSession() {
       { queryKey: ['live', id, 'session'], queryFn: () => api.item('lt_sessions', id) },
       { queryKey: ['live', id, 'att'], queryFn: () => api.items('lt_attendance', { filter: { session: { _eq: id } }, limit: -1 }) },
       { queryKey: ['live', id, 'agenda'], queryFn: () => api.items('lt_agenda_items', { filter: { session: { _eq: id } }, sort: 'order_no', limit: -1 }) },
-      { queryKey: ['live', 'members'], queryFn: () => api.items('lt_members', { filter: { status: { _eq: 'active' } }, sort: 'full_name', limit: -1 }) },
+      { queryKey: ['live', 'members'], queryFn: () => api.items('lt_members', { filter: { status: { _eq: 'active' } }, sort: 'sort_order', limit: -1 }) },
     ],
   });
 
@@ -99,6 +101,7 @@ export default function LiveSession() {
   useEffect(() => {
     if (!('BroadcastChannel' in window)) return undefined;
     const channel = new BroadcastChannel(`live-session-${id}`);
+    let onStorage = null;
     if (projected) {
       channel.onmessage = (event) => {
         if (event.data?.type === 'focus') {
@@ -107,12 +110,19 @@ export default function LiveSession() {
         }
         if (event.data?.type === 'exit') setProjectionExited(true);
       };
+      onStorage = (event) => {
+        if (event.key === `lt-live-exit-${id}`) setProjectionExited(event.newValue === '1');
+      };
+      window.addEventListener('storage', onStorage);
     } else {
       const manual = !projectionInitialSyncRef.current;
       projectionInitialSyncRef.current = false;
       channel.postMessage({ type: 'focus', id: cur?.id || null, manual });
     }
-    return () => channel.close();
+    return () => {
+      channel.close();
+      if (onStorage) window.removeEventListener('storage', onStorage);
+    };
   }, [id, projected, cur?.id]);
 
   // Sync remarks and auto-show VoteGrid on 3rd Reading when active item changes
@@ -165,6 +175,7 @@ export default function LiveSession() {
 
   const openProjectorWindow = async () => {
     setFsNote('');
+    window.localStorage.removeItem(`lt-live-exit-${id}`);
     const width = window.screen?.availWidth || 1280;
     const height = window.screen?.availHeight || 720;
     const popup = window.open(
@@ -515,6 +526,7 @@ export default function LiveSession() {
             className="btn light sm"
             to={`/sessions/${id}`}
             onClick={() => {
+              window.localStorage.setItem(`lt-live-exit-${id}`, '1');
               if ('BroadcastChannel' in window) {
                 const channel = new BroadcastChannel(`live-session-${id}`);
                 channel.postMessage({ type: 'exit' });

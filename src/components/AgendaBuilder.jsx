@@ -159,7 +159,7 @@ export default function AgendaBuilder({ session }) {
     mutationFn: async (to) => {
       await api.update('lt_sessions', sid, { status: to });
       if (to === 'agenda_published') {
-        const us = (await api.items('lt_members', { limit: -1 })).data.filter((m) => m.user && m.status === 'active');
+        const us = (await api.items('lt_members', { sort: 'sort_order', limit: -1 })).data.filter((m) => m.user && m.status === 'active');
         await Promise.all(us.map((m) => api.notify({ recipient: rid(m.user), subject: 'Agenda published', message: `The agenda for Session ${session.session_no} is available.`, collection: 'lt_sessions', item: sid }).catch(() => {})));
       }
     },
