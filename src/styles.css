@@ -184,7 +184,7 @@ dialog.form-lg{width:min(760px,94vw)}
 .ceremony-video{width:100%;height:100%;object-fit:contain;background:#000}
 .ceremony-close{position:absolute;right:20px;top:20px;z-index:3001;display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.5);border-radius:9px;padding:9px 12px;background:rgba(0,0,0,.72);color:#fff;font-weight:700;cursor:pointer}
 .ceremony-close:hover{background:rgba(0,0,0,.92)}
-.live-stage.projection-window{min-height:100dvh;padding:0;background-color:#ffffff;background-size:cover;background-position:center;background-repeat:no-repeat}
+.live-stage.projection-window{height:100dvh;min-height:0;overflow:hidden;padding:0;background-color:#ffffff;background-size:cover;background-position:center;background-repeat:no-repeat}
 .projection-header,.projection-footer{width:100%;display:flex;justify-content: end;flex:0 0 auto;pointer-events:none}
 .projection-header{border: none; border-bottom: lightgray solid thin; align-items:flex-start;padding:18px 32px; position: sticky; top: 0;background-color: white;}
 .projection-header-inner{width:min(100%,100%);min-height:72px;display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:14px;text-align:center;color:#fff;text-shadow:0 2px 4px rgba(0,0,0,.55)}
@@ -208,13 +208,21 @@ dialog.form-lg{width:min(760px,94vw)}
 .projection-footer-content strong{font-size:clamp(18px,2vw,30px);letter-spacing:.04em}
 .projection-footer-content span{margin-top:7px;font-size:clamp(12px,1.1vw,17px);font-weight:700}
 .projection-footer-meta{position:relative;z-index:2;margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-size:clamp(11px,1vw,15px);text-align:right;text-shadow:0 2px 4px rgba(0,0,0,.45)}
-.live-stage.projection-window>.live-grid{width:calc(100% - 56px);margin:12px 28px 8px}
-.live-stage.projection-window .live-grid{grid-template-columns:1fr;padding: 32px;}
+.live-stage.projection-window>.live-grid{width:calc(100% - 56px);height:calc(100dvh - 180px);min-height:0;margin:12px 28px 8px}
+.live-stage.projection-window .live-grid{grid-template-columns:1fr;padding:32px;overflow:hidden}
 .live-stage.projection-window .live-list{display:none}
-.live-stage.projection-window .live-grid>div>.card{max-width:none}
+.live-stage.projection-window .live-grid>div>.card{max-width:none;height:100%;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start}
 .live-stage.projection-window .card>header h2{font-size:clamp(24px,3vw,38px)}
 .live-stage.projection-window .card>header small{font-size:16px}
-.live-stage.projection-window .lead{font-size:clamp(26px,3.2vw,44px);line-height:1.38}
+.live-stage.projection-window .lead{font-size:clamp(30px,3vw,46px);line-height:1.25;max-height:5.2em;overflow:hidden;text-align:left}
+.live-stage.projection-window .card>header{flex:0 0 auto}
+.live-stage.projection-window .card p,.live-stage.projection-window .card .fields,.live-stage.projection-window .card .workflow-note{overflow:hidden}
+@media (min-width:1600px) and (min-height:900px){
+  .live-stage.projection-window>.live-grid{height:calc(100dvh - 192px)}
+  .live-stage.projection-window .lead{font-size:48px;line-height:1.18;max-height:4.72em}
+  .live-stage.projection-window .card>header h2{font-size:36px}
+  .live-stage.projection-window .card>header small{font-size:18px}
+}
 .live-stage.projection-window textarea,.live-stage.projection-window .live-nav,.live-stage.projection-window .live-grid>div>.card>.row{display:none}
 @media (max-width:980px){.live-stage{padding:14px}.live-grid,.live-stage.projector .live-grid{grid-template-columns:1fr}.live-grid>.live-list{order:2}.live-items{max-height:none}}
 @media (max-width:980px){

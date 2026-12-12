@@ -62,7 +62,7 @@ export async function runProductionSeed() {
     await patch('/items/lt_settings', {
       lgu_name: LGU_NAME,
       province: PROVINCE,
-      ref_format: '{TYPE}-{YYYY}-{SEQ4}',
+      ref_format: '{ORD. NO.|RES. No.} {YYYY}-{SEQ2}',
       barangay_review_days: 30,
     });
   } else {

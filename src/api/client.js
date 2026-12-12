@@ -36,7 +36,7 @@ const DATES = {
   effective: 'date_effective',
   deferred: 'date_deferred',
 };
-const PREFIX = { ordinance: 'ORD', resolution: 'RES', proposal: 'PRO' };
+const PREFIX = { ordinance: 'ORD. NO.', resolution: 'RES. No.', proposal: 'PRO No.' };
 const addDays = (d, n) => new Date(new Date(d).getTime() + n * 864e5).toISOString().slice(0, 10);
 
 export const api = {
@@ -91,12 +91,21 @@ export const api = {
   // ---- client-side workflow (no custom Directus endpoints). Permissions must be enforced by Directus policies.
   createMeasure: async (b, user) => {
     const year = new Date().getFullYear();
-    const row = (await http('GET', '/items/lt_numbering', { params: { filter: { type: { _eq: b.type }, year: { _eq: year } }, limit: 1 } })).data[0];
-    const n = (row?.last_no || 0) + 1;
-    if (row) await http('PATCH', `/items/lt_numbering/${row.id}`, { body: { last_no: n } });
-    else await http('POST', '/items/lt_numbering', { body: { type: b.type, year, last_no: n } });
+    const manualReference = String(b.reference_no || '').trim();
+    let referenceNo = manualReference;
+    if (!manualReference) {
+      const row = (await http('GET', '/items/lt_numbering', { params: { filter: { type: { _eq: b.type }, year: { _eq: year } }, limit: 1 } })).data[0];
+      const n = (row?.last_no || 0) + 1;
+      if (row) await http('PATCH', `/items/lt_numbering/${row.id}`, { body: { last_no: n } });
+      else await http('POST', '/items/lt_numbering', { body: { type: b.type, year, last_no: n } });
+      referenceNo = b.type === 'resolution'
+        ? `RES. No. ${year}-${String(n).padStart(2, '0')}`
+        : b.type === 'ordinance'
+          ? `ORD. NO. ${year}-${String(n).padStart(2, '0')}`
+          : `${PREFIX[b.type] || 'PRO No.'} ${year}-${String(n).padStart(2, '0')}`;
+    }
     const created = await http('POST', '/items/lt_measures', {
-      body: { ...b, status: 'draft', reference_no: `${PREFIX[b.type] || 'PRO'}-${year}-${String(n).padStart(4, '0')}` },
+      body: { ...b, reference_no: referenceNo, status: 'draft' },
     });
     await api.logHistory({
       measure: created.data?.id,

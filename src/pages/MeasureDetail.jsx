@@ -188,6 +188,7 @@ export default function MeasureDetail() {
     e.preventDefault();
     update.mutate({
       ...edit,
+      reference_no: edit.reference_no.trim(),
       target_date: edit.target_date || null,
       date_sp_transmitted: edit.date_sp_transmitted || null,
       date_sp_reviewed: edit.date_sp_reviewed || null,
@@ -253,13 +254,14 @@ export default function MeasureDetail() {
               sp_resolution_no: m.sp_resolution_no || '',
               sp_action: m.sp_action || '',
               date_sp_reviewed: m.date_sp_reviewed || new Date().toISOString().slice(0, 10),
-              next_status: m.status === 'sp_review' ? 'published' : '',
+              next_status: '',
             })}>
               <Landmark size={15} /> Record SP action
             </button>
           )}
           {canEdit && (
             <button className="btn ghost" onClick={() => setEdit({
+              reference_no: m.reference_no || '',
               title: m.title,
               summary: m.summary || '',
               priority: m.priority || 'normal',
@@ -570,6 +572,10 @@ export default function MeasureDetail() {
       <Dialog open={!!edit} onClose={() => setEdit(null)} title="Edit measure" subtitle={m.reference_no}>
         {edit && (
           <form className="form-grid" onSubmit={saveEdit}>
+            <label className="span2">
+              {m.type === 'resolution' ? 'Resolution number' : 'Ordinance number'}
+              <input required value={edit.reference_no} placeholder={m.type === 'resolution' ? 'RES. No. 2026-01' : 'ORD. NO. 2026-01'} onChange={(e) => setEdit({ ...edit, reference_no: e.target.value })} />
+            </label>
             <label className="span2">Title *<input required value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></label>
             <label className="span2">Summary<textarea rows={3} value={edit.summary} onChange={(e) => setEdit({ ...edit, summary: e.target.value })} /></label>
             <label>Priority<select value={edit.priority} onChange={(e) => setEdit({ ...edit, priority: e.target.value })}>{['normal', 'high', 'urgent'].map((p) => <option key={p}>{p}</option>)}</select></label>

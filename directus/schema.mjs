@@ -36,7 +36,7 @@ const COLLECTIONS = [
       { field: 'id', type: 'integer', meta: { hidden: true }, schema: { is_primary_key: true, has_auto_increment: true } },
       str('lgu_name', { required: true }),
       str('province'),
-      str('ref_format', { default: '{TYPE}-{YYYY}-{SEQ4}' }),
+      str('ref_format', { default: '{ORD. NO.|RES. No.} {YYYY}-{SEQ2}' }),
       int('barangay_review_days', { default: 30 }),
     ],
   },

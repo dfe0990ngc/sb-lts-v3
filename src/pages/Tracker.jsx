@@ -108,7 +108,7 @@ const Board = memo(function Board({ data }) {
   );
 });
 
-const blank = { type: 'ordinance', title: '', summary: '', priority: 'normal', author: '', file: null, submitNow: true };
+const blank = { type: 'ordinance', reference_no: '', title: '', summary: '', priority: 'normal', author: '', file: null, submitNow: true };
 
 // Members author under their own lt_members profile; staff choose the author.
 function NewProposal({ open, onClose }) {
@@ -132,7 +132,7 @@ function NewProposal({ open, onClose }) {
     setErr(null);
     setBusy(true);
     try {
-      const res = await create.mutateAsync({ type: f.type, title: f.title, summary: f.summary || null, priority: f.priority, author });
+      const res = await create.mutateAsync({ type: f.type, reference_no: f.reference_no.trim() || null, title: f.title, summary: f.summary || null, priority: f.priority, author });
       if (f.file) {
         const b = { title: `Draft: ${f.title}`, doc_type: 'draft', measure: res.data.id, status: 'draft', ...(await DOC.onFile(f.file)) };
         b.file = (await api.upload(f.file)).data.id;
@@ -172,6 +172,15 @@ function NewProposal({ open, onClose }) {
             <option value="ordinance">Ordinance</option>
             <option value="resolution">Resolution</option>
           </select>
+        </label>
+        <label>
+          {f.type === 'resolution' ? 'Resolution number (optional)' : 'Ordinance number (optional)'}
+          <input
+            value={f.reference_no}
+            onChange={set('reference_no')}
+            placeholder={f.type === 'resolution' ? 'RES. No. 2026-01' : 'ORD. NO. 2026-01'}
+          />
+          <span className="field-hint">Leave blank to generate the next number automatically.</span>
         </label>
         <label>
           Priority
