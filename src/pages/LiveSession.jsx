@@ -447,15 +447,15 @@ export default function LiveSession() {
       {projected && (
         <header className="projection-header" aria-label="Session header">
           <div className="projection-header-inner">
-            <img className="projection-logo projection-logo-municipal" src="/logos/municipal-logo.png" alt="Municipal seal" />
+            <img className="projection-logo projection-logo-municipal" src="/logos/municipal-logo.png" alt="Municipal seal" style={{scale: "1.1"}} />
             {/* <div className="projection-header-title">
               <strong>Sangguniang Bayan</strong>
               <span>{nice(ses.type).replace(/^./, (c) => c.toUpperCase())} Session No. {ses.session_no}</span>
               <small>{longDate(ses.date)} · {ses.venue || 'Session Hall'}</small>
             </div> */}
             <div className="projection-header-seals">
-              <img className="projection-logo projection-logo-sb" src="/logos/sb-logo.png" alt="Sangguniang Bayan seal" style={{scale: "1.4"}} />
-              <img className="projection-logo projection-logo-vmo" src="/logos/vmo-logo.png" alt="Vice Mayor's Office seal" />
+              <img className="projection-logo projection-logo-sb" src="/logos/sb-logo.png" alt="Sangguniang Bayan seal" style={{scale: "1.5"}} />
+              {/* <img className="projection-logo projection-logo-vmo" src="/logos/vmo-logo.png" alt="Vice Mayor's Office seal" /> */}
             </div>
           </div>
         </header>
@@ -635,6 +635,21 @@ export default function LiveSession() {
           )}
         </div>
       </div>
+
+      {projected && (
+        <footer className="projection-footer" aria-label="Session footer">
+          <div className="projection-footer-wave" aria-hidden="true" />
+          <img style={{textAlign: "right"}} className="projection-footer-logo" src="/logos/vmo-logo.png" alt="Vice Mayor's Office seal" />
+          {/* <div className="projection-footer-content">
+            <strong>OFFICE OF THE VICE MAYOR</strong>
+            <span>Santa Cruz, Davao del Sur</span>
+          </div>
+          <div className="projection-footer-meta">
+            <span>{clock(ses.start_time) || 'Time TBA'}</span>
+            <span>Session {ses.session_no} · {nice(ses.status)}</span>
+          </div> */}
+        </footer>
+      )}
 
       <Dialog
         open={!!refer}
