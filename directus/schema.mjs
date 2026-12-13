@@ -528,6 +528,8 @@ async function ensureRolesAndPolicies() {
     ...INT_VIEW_COLLECTIONS.filter((c) => !['lt_documents', 'lt_measures'].includes(c)).map((c) => ({ collection: c, action: 'read' })),
     { collection: 'lt_documents', action: 'read', permissions: { confidentiality: { _neq: 'restricted' } } },
     { collection: 'lt_documents', action: 'create' },
+    { collection: 'lt_documents', action: 'update' },
+    { collection: 'lt_referrals', action: 'update' },
     { collection: 'lt_measures', action: 'read', permissions: { _or: [{ status: { _neq: 'draft' } }, { author: { user: { _eq: '$CURRENT_USER' } } }] } },
     { collection: 'lt_measures', action: 'create' },
     { collection: 'lt_measures', action: 'update', permissions: { author: { user: { _eq: '$CURRENT_USER' } }, status: { _in: ['draft', 'returned'] } } },
