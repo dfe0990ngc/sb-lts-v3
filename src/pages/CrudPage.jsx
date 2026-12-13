@@ -201,26 +201,44 @@ export default function CrudPage({ cfg, parent }) {
       page: cfg.sortRelation ? undefined : page,
       meta: 'filter_count',
     }),
-    select: (r) => {
-      const transformed = cfg.transform ? cfg.transform(r.data) : r.data;
-      if (!cfg.sortRelation) return { list: transformed, total: r.meta?.filter_count ?? r.data.length };
-      const { key, sortField = 'sort_order', labelField = 'full_name' } = cfg.sortRelation;
-      const list = [...transformed].sort((a, b) => {
-        const am = a[key];
-        const bm = b[key];
-        const ao = Number(am?.[sortField]);
-        const bo = Number(bm?.[sortField]);
-        const an = Number.isFinite(ao) ? ao : 999;
-        const bn = Number.isFinite(bo) ? bo : 999;
-        return an - bn
-          || String(am?.[labelField] || '').localeCompare(String(bm?.[labelField] || ''), undefined, { numeric: true })
-          || String(rid(a[key]) || '').localeCompare(String(rid(b[key]) || ''));
-      });
-      return { list, total: list.length };
-    },
+    select: (r) => ({ list: cfg.transform ? cfg.transform(r.data) : r.data, total: r.meta?.filter_count ?? r.data.length }),
   });
-  const list = rows.data?.list ?? [];
-  const total = rows.data?.total ?? 0;
+  const relationMembers = useQuery({
+    queryKey: ['crud-sort-members', cfg.sortRelation?.key || null],
+    enabled: !!cfg.sortRelation,
+    queryFn: () => api.items('lt_members', {
+      fields: 'id,full_name,sort_order',
+      sort: 'sort_order',
+      limit: -1,
+    }),
+    select: (r) => r.data,
+  });
+  const list = useMemo(() => {
+    const base = rows.data?.list ?? [];
+    if (!cfg.sortRelation) return base;
+    const { key, sortField = 'sort_order', labelField = 'full_name' } = cfg.sortRelation;
+    const memberMap = new Map((relationMembers.data || []).map((member) => [member.id, member]));
+    return [...base].sort((a, b) => {
+      const aid = rid(a[key]);
+      const bid = rid(b[key]);
+      const am = typeof a[key] === 'object' && a[key] ? a[key] : memberMap.get(aid);
+      const bm = typeof b[key] === 'object' && b[key] ? b[key] : memberMap.get(bid);
+      const aMember = memberMap.get(aid) || am;
+      const bMember = memberMap.get(bid) || bm;
+      const ao = Number(aMember?.[sortField]);
+      const bo = Number(bMember?.[sortField]);
+      const an = Number.isFinite(ao) ? ao : 999;
+      const bn = Number.isFinite(bo) ? bo : 999;
+      return an - bn
+        || String(aMember?.[labelField] || am?.[labelField] || '').localeCompare(
+          String(bMember?.[labelField] || bm?.[labelField] || ''),
+          undefined,
+          { numeric: true }
+        )
+        || String(aid || '').localeCompare(String(bid || ''));
+    });
+  }, [rows.data?.list, relationMembers.data, cfg.sortRelation]);
+  const total = cfg.sortRelation ? list.length : (rows.data?.total ?? 0);
 
   const stats = useQuery({
     queryKey: ['crud-enrich', cfg.collection, list.map((r) => r.id).join(',')],
