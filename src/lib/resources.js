@@ -418,7 +418,9 @@ export const PARTS = {
     fields: [rel('committee', 'Committee', 'lt_committees', 'name', { required: true }), rel('member', 'Member', 'lt_members', 'full_name', { required: true }), sel('role', 'Role', ['chair', 'vice_chair', 'member'], { default: 'member' }), rel('term', 'Term', 'lt_terms', 'name')],
   },
   memberTerms: {
-    title: 'Terms Served & Positions', collection: 'lt_member_terms', sort: '-term', roles: internalCrud,
+    title: 'Terms Served & Positions', collection: 'lt_member_terms',
+    sortRelation: { key: 'member', sortField: 'sort_order', labelField: 'full_name' },
+    roles: internalCrud,
     fields: [rel('member', 'Member', 'lt_members', 'full_name', { required: true }), rel('term', 'Term', 'lt_terms', 'name', { required: true }), sel('position', 'Position in this term', POS, { required: true }), { key: 'remarks', label: 'Remarks', list: false, full: true }],
   },
   authored: {
