@@ -498,6 +498,8 @@ async function ensureRolesAndPolicies() {
       .flatMap((c) => ['read', 'create', 'update', 'delete'].map((action) => ({ collection: c, action }))),
     { collection: 'lt_measure_history', action: 'read' },
     { collection: 'lt_measure_history', action: 'create' },
+    { collection: 'lt_referrals', action: 'update' },
+    { collection: 'lt_documents', action: 'update' },
     { collection: 'lt_settings', action: 'read' },
     { collection: 'lt_numbering', action: 'read' },
     { collection: 'lt_numbering', action: 'create' },

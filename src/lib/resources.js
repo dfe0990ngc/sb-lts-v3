@@ -286,7 +286,7 @@ export const PARTS = {
   documents: DOC,
   referrals: {
     title: 'Committee Referrals', collection: 'lt_referrals', sort: 'date_due',
-    roles: { view: INT, create: S, update: [...S, 'committee_chair'], delete: S },
+    roles: { view: INT, create: S, update: [...S, 'member', 'committee_chair'], delete: S },
     transform: (rows) => rows.map((r) => (r.status === 'open' && r.date_due < new Date().toISOString().slice(0, 10) ? { ...r, status: 'overdue' } : r)),
     afterSave: async (saved, { id, body, old, user }) => {
       const mid = saved?.measure?.id ?? saved?.measure ?? body?.measure ?? old?.measure?.id ?? old?.measure;

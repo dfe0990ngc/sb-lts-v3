@@ -41,7 +41,7 @@ const db = {
     { id: 'u2', email: 'secretariat@stacruz-sis.site', first_name: 'Michael Ryan', last_name: 'Bajo', role: roles[1], status: 'active', password: 'demo1234' },
     { id: 'u3', email: 'vice@stacruz-sis.site', first_name: 'Charlotte', last_name: 'Gallego', role: roles[2], status: 'active', password: 'demo1234' },
     { id: 'u4', email: 'member@stacruz-sis.site', first_name: 'Maria', last_name: 'Santos', role: roles[3], status: 'active', password: 'demo1234' },
-    { id: 'u5', email: 'chair@stacruz-sis.site', first_name: 'Jose', last_name: 'Reyes', role: roles[4], status: 'active', password: 'demo1234' },
+    { id: 'u5', email: 'chair@stacruz-sis.site', first_name: 'Jose', last_name: 'Reyes', role: roles[3], status: 'active', password: 'demo1234' },
     { id: 'u6', email: 'auditor@stacruz-sis.site', first_name: 'Ana', last_name: 'Auditor', role: roles[5], status: 'active', password: 'demo1234' },
     { id: 'u7', email: 'visitor@stacruz-sis.site', first_name: 'Vera', last_name: 'Visitor', role: roles[6], status: 'active', password: 'demo1234' },
   ],

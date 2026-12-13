@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeftRight, ArrowRight, CalendarDays, CircleAlert, ClipboardList, Clock3, FolderOpen, Gavel, Landmark, Play, Plus, Printer, ScrollText } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import { useMeasures, useTasks } from '../api/hooks';
+import { useMeasures, useMyCommitteeChairContext, useTasks } from '../api/hooks';
 import { Card, Loading, PageHeading, Stat, StatusBadge, fmt } from '../components/ui';
 import { PIPELINE_PHASES, isFinal, isMember, isStaff } from '../lib/workflow';
 
@@ -97,6 +97,7 @@ export default function Dashboard() {
   const staff = isStaff(role);
   const mem = isMember(role);
   const internal = role !== 'visitor';
+  const chairContext = useMyCommitteeChairContext(user.id);
 
   const { data: tasks = [] } = useTasks(staff || mem);
   const sessions = useQuery({ queryKey: ['crud', 'lt_sessions', null], queryFn: () => api.items('lt_sessions', { sort: '-date', limit: -1 }), select: (r) => r.data });
@@ -134,6 +135,11 @@ export default function Dashboard() {
     const brgyOpen = brgy.data || [];
     const spReview = ms.filter((m) => m.status === 'sp_review');
     const signature = ms.filter((m) => m.status === 'transmitted');
+    const committeeReferrals = chairContext.referrals || [];
+    const committeeMeasures = committeeReferrals
+      .map((r) => ms.find((m) => m.id === (r.measure?.id ?? r.measure)))
+      .filter(Boolean)
+      .filter((m, i, rows) => rows.findIndex((row) => row.id === m.id) === i);
     const enactedList = ms.filter((m) =>
       (m.type === 'resolution' && ['adopted', 'archived'].includes(m.status)) ||
       (m.type === 'ordinance' && ['signed', 'sp_review', 'published', 'effective', 'archived'].includes(m.status))
@@ -159,9 +165,12 @@ export default function Dashboard() {
       ).length,
       enactRate: nonDraft ? Math.round((enactedList.length / nonDraft) * 100) : 0,
       myTasks: tasks.filter((t) => t.assigned_user === user.id),
+      committeeReferrals,
+      committeeMeasures,
+      chairedCommittees: chairContext.committeeNames,
       latest: [...ms].filter((m) => m.status !== 'draft').sort((a, b) => String(b.date_filed).localeCompare(String(a.date_filed))).slice(0, 8),
     };
-  }, [ms, tasks, user.id, referrals.data, movements.data, brgy.data]);
+  }, [ms, tasks, user.id, referrals.data, movements.data, brgy.data, chairContext.referrals, chairContext.committeeNames]);
 
   if (isLoading) return <Loading />;
 
@@ -268,12 +277,30 @@ export default function Dashboard() {
             <Stat icon={Gavel} label="My measures" value={v.mine.length} to="/measures" />
             <Stat icon={CircleAlert} label="Drafts / returned" value={v.attention.length} tone="warn" hint="Need your action" />
             <Stat icon={ClipboardList} label="My tasks" value={v.myTasks.length} to="/tasks" tone="teal" />
-            <Stat icon={ScrollText} label="Active in SB" value={v.active.length} tone="green" />
+            <Stat icon={ScrollText} label="Committee referrals" value={v.committeeReferrals.length} to="/committees" tone="green" hint={v.chairedCommittees.length ? `Chair: ${v.chairedCommittees.join(', ')}` : 'No chaired committees'} />
           </div>
           <div className="grid2">
             {nextCard}
             <Card title="Needs your attention" subtitle="Submit drafts or revise returned measures"><List items={v.attention} empty="Nothing to submit or revise." /></Card>
             <Card title="My measures"><List items={v.mine} empty="You have not proposed any measure yet." /></Card>
+            {v.chairedCommittees.length > 0 && (
+              <Card title="Committee work" subtitle={`Pending referrals for ${v.chairedCommittees.join(', ')}`}>
+                {v.committeeReferrals.length ? (
+                  <ul className="list">
+                    {v.committeeReferrals.map((r) => {
+                      const measureId = r.measure?.id ?? r.measure;
+                      const measure = v.committeeMeasures.find((m) => m.id === measureId);
+                      return (
+                        <li key={r.id}>
+                          {measureId ? <Link to={`/measures/${measureId}`}>{measure?.reference_no || 'Measure'} — {measure?.title || r.committee?.name || 'Committee referral'}</Link> : <span>{r.committee?.name || 'Committee referral'}</span>}
+                          <span className="muted small">{r.status === 'overdue' ? 'Overdue' : `Due ${fmt(r.date_due)}`}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : <p className="muted">No pending committee referrals.</p>}
+              </Card>
+            )}
             {complianceCard}
             <Card title="Pending tasks">{taskList(v.myTasks)}</Card>
             <Quick items={[['/measures?new=1', 'Propose a measure', Plus], ['/measures', 'Track all measures', Gavel], ['/calendar', 'See upcoming sessions', CalendarDays]]} />

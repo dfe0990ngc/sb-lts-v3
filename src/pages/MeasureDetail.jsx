@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Check, CircleAlert, Clock3, FileUp, Landmark, Star } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import { useAdvance, useChecks, useDeleteMeasure, useDocuments, useHistory, useMeasure, useUpdateMeasure, useWatch } from '../api/hooks';
+import { useAdvance, useChecks, useDeleteMeasure, useDocuments, useHistory, useMeasure, useMyCommitteeChairContext, useUpdateMeasure, useWatch } from '../api/hooks';
 import { Card, Dialog, ErrorMsg, Loading, MemberAvatar, StatusBadge, fmt } from '../components/ui';
 import CrudPage from './CrudPage';
 import VotesPanel from '../components/VotesPanel';
@@ -58,6 +58,7 @@ export default function MeasureDetail() {
   const { data: docs = [] } = useDocuments({ measure: id });
   const advance = useAdvance();
   const checks = useChecks(id);
+  const committeeChair = useMyCommitteeChairContext(user.id);
   const watch = useWatch(id, user.id);
   const update = useUpdateMeasure(id);
   const destroy = useDeleteMeasure(id);
@@ -71,7 +72,15 @@ export default function MeasureDetail() {
   const [askDel, setAskDel] = useState(false);
   const [attachDlg, setAttachDlg] = useState(null);
 
-  const allowed = useMemo(() => (m ? nextSteps(m).filter((s) => canAdvance(role, user.id, m, s)) : []), [m, role, user.id]);
+  const openReferral = useMemo(
+    () => (checks.referrals || []).find((r) => {
+      const committeeId = rid(r.committee);
+      return committeeChair.committeeIds.includes(committeeId) && !r.report_document && ['open', 'overdue'].includes(r.status);
+    }) || null,
+    [checks.referrals, committeeChair.committeeIds]
+  );
+  const committeeAuthority = !!openReferral;
+  const allowed = useMemo(() => (m ? nextSteps(m).filter((s) => canAdvance(role, user.id, m, s, committeeAuthority)) : []), [m, role, user.id, committeeAuthority]);
   const block = useMemo(() => (target ? blockers(m, docs, target, checks) : []), [m, docs, target, checks]);
   const close = useCallback(() => { setTarget(null); setRemarks(''); setLogMove(true); }, []);
 
@@ -120,10 +129,12 @@ export default function MeasureDetail() {
   const idx = path.indexOf(m.status);
   const pct = isFinal(m.status) ? 100 : Math.max(6, (Math.max(idx, 0) / (path.length - 1)) * 100);
   const canEdit = staff || (m.author?.user === user.id && ['draft', 'returned'].includes(m.status));
-  const canAttachDoc = staff || role === 'committee_chair' || (isMember(role) && m.author?.user === user.id && ['draft', 'returned'].includes(m.status));
+  const canAttachDoc = staff || role === 'committee_chair' || committeeAuthority || (isMember(role) && m.author?.user === user.id && ['draft', 'returned'].includes(m.status));
 
   const openQuickAttach = (docType) => {
-    const openRef = (checks.referrals || []).find((r) => !r.report_document && ['open', 'overdue'].includes(r.status)) || (checks.referrals || [])[0];
+    const openRef = openReferral
+      || (checks.referrals || []).find((r) => !r.report_document && ['open', 'overdue'].includes(r.status))
+      || (checks.referrals || [])[0];
     const labels = {
       committee_report: `Committee Report — ${m.reference_no}`,
       signed_ordinance: `Signed Ordinance — ${m.reference_no}`,

@@ -107,9 +107,9 @@ export function nextSteps(m) {
   return [...new Set(next)];
 }
 
-export function canAdvance(role, userId, m, to) {
+export function canAdvance(role, userId, m, to, committeeAuthority = false) {
   if (isStaff(role)) return true;
-  if (role === 'committee_chair' && to === 'committee_report') return true;
+  if ((role === 'committee_chair' || committeeAuthority) && to === 'committee_report') return true;
   if (role === 'presiding_officer' && m.status === 'deferred') return true;
   if (role === 'presiding_officer') return ['approved', 'adopted', 'disapproved', 'signed'].includes(to);
   if (isMember(role) && m.author?.user === userId) {

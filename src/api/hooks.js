@@ -81,3 +81,49 @@ export function useUpdateUser() {
   return useMutation({ mutationFn: ({ id, body }) => api.updateUser(id, body), onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }) });
 }
 export const useMyMember = (uid) => useQuery({ queryKey: ['my-member', uid], staleTime: 5 * 60_000, queryFn: () => api.items('lt_members', { filter: { user: { _eq: uid } }, sort: 'sort_order', limit: 1 }), select: (r) => r.data[0] ?? null });
+
+export function useMyCommitteeChairContext(uid) {
+  const member = useMyMember(uid);
+  const memberId = member.data?.id;
+  const memberships = useQuery({
+    queryKey: ['committee-chair-memberships', memberId],
+    enabled: !!memberId,
+    queryFn: () => api.items('lt_committee_members', {
+      filter: { _and: [{ member: { _eq: memberId } }, { role: { _eq: 'chair' } }] },
+      fields: 'committee.id,committee.name,role',
+      limit: -1,
+    }),
+    select: (r) => r.data,
+  });
+  const directChair = useQuery({
+    queryKey: ['committee-chair-direct', memberId],
+    enabled: !!memberId,
+    queryFn: () => api.items('lt_committees', {
+      filter: { chair: { _eq: memberId } },
+      fields: 'id,name,chair',
+      limit: -1,
+    }),
+    select: (r) => r.data,
+  });
+  const committeeIds = [...new Set([
+    ...(directChair.data || []).map((c) => c.id),
+    ...(memberships.data || []).map((row) => row.committee?.id ?? row.committee).filter(Boolean),
+  ])];
+  const referrals = useQuery({
+    queryKey: ['committee-chair-referrals', uid, committeeIds.join(',')],
+    enabled: committeeIds.length > 0,
+    queryFn: () => api.items('lt_referrals', {
+      filter: {
+        committee: { _in: committeeIds },
+        status: { _in: ['open', 'overdue'] },
+      },
+      fields: '*,measure.id,measure.reference_no,measure.title,measure.status,committee.id,committee.name,report_document',
+      limit: -1,
+    }),
+    select: (r) => r.data,
+  });
+  return { member: member.data, committeeIds, committeeNames: [...new Set([
+    ...(directChair.data || []).map((c) => c.name),
+    ...(memberships.data || []).map((row) => row.committee?.name).filter(Boolean),
+  ])], referrals: referrals.data || [], isLoading: member.isLoading || memberships.isLoading || directChair.isLoading || referrals.isLoading };
+}
