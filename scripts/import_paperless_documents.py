@@ -14,6 +14,7 @@ import json
 import os
 import sys
 import unicodedata
+import re
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urljoin
@@ -296,12 +297,13 @@ class Importer:
         return response.content
 
     def safe_filename(self, document, title):
-        original = document.get("original_file_name")
-        if original:
-            filename = str(original)
-        else:
-            filename = f"paperless-{document['id']}.pdf"
-        return filename if filename.lower().endswith(".pdf") else f"{filename}.pdf"
+        filename = re.sub(r'[<>:"/\\|?*\x00-\x1F]', "-", str(title or "").strip())
+        filename = re.sub(r"\s+", " ", filename).strip(" .")
+        if not filename:
+            filename = f"paperless-{document['id']}"
+        if filename.lower().endswith(".pdf"):
+            filename = filename[:-4]
+        return f"{filename}.pdf"
 
     def upload_file(self, filename, content, title):
         if self.dry_run:

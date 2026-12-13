@@ -7,7 +7,7 @@
 
 The Legislative Tracking System is ready for use. It is an internal system designed to support the Sangguniang Bayan in monitoring and organizing legislative work.
 
-The system will serve as the **backend of SMART-SB** and will not be available for public viewing or use.
+The system will serve as the **backend of SMART-SB** after implementation and will not be available for public viewing or use.
 
 ## Scope
 
