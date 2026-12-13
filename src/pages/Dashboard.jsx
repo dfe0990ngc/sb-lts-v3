@@ -136,6 +136,11 @@ export default function Dashboard() {
     const spReview = ms.filter((m) => m.status === 'sp_review');
     const signature = ms.filter((m) => m.status === 'transmitted');
     const committeeReferrals = chairContext.referrals || [];
+    const referredCommitteeNames = [...new Set(
+      committeeReferrals
+        .map((r) => r.committee?.name)
+        .filter(Boolean)
+    )];
     const committeeMeasures = committeeReferrals
       .map((r) => ms.find((m) => m.id === (r.measure?.id ?? r.measure)))
       .filter(Boolean)
@@ -167,7 +172,7 @@ export default function Dashboard() {
       myTasks: tasks.filter((t) => t.assigned_user === user.id),
       committeeReferrals,
       committeeMeasures,
-      chairedCommittees: chairContext.committeeNames,
+      chairedCommittees: referredCommitteeNames,
       latest: [...ms].filter((m) => m.status !== 'draft').sort((a, b) => String(b.date_filed).localeCompare(String(a.date_filed))).slice(0, 8),
     };
   }, [ms, tasks, user.id, referrals.data, movements.data, brgy.data, chairContext.referrals, chairContext.committeeNames]);
@@ -283,7 +288,7 @@ export default function Dashboard() {
             {nextCard}
             <Card title="Needs your attention" subtitle="Submit drafts or revise returned measures"><List items={v.attention} empty="Nothing to submit or revise." /></Card>
             <Card title="My measures"><List items={v.mine} empty="You have not proposed any measure yet." /></Card>
-            {v.chairedCommittees.length > 0 && (
+            {v.committeeReferrals.length > 0 && (
               <Card title="Committee work" subtitle={`Pending referrals for ${v.chairedCommittees.join(', ')}`}>
                 {v.committeeReferrals.length ? (
                   <ul className="list">
