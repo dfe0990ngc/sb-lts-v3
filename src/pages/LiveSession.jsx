@@ -16,6 +16,7 @@ const nice = (s) => String(s || '').replace(/_/g, ' ');
 const plus = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const memberSortOrder = (member) => {
   const value = Number(member?.sort_order);
+  console.log('TEST:',value);
   return Number.isFinite(value) ? value : 999;
 };
 
@@ -73,7 +74,7 @@ export default function LiveSession() {
   const [s, att, agenda, members] = useQueries({
     queries: [
       { queryKey: ['live', id, 'session'], queryFn: () => api.item('lt_sessions', id) },
-      { queryKey: ['live', id, 'att'], queryFn: () => api.items('lt_attendance', { filter: { session: { _eq: id } }, limit: -1 }) },
+      { queryKey: ['live', id, 'att'], queryFn: () => api.items('lt_attendance', { filter: { session: { _eq: id } }, limit: -1, sort: 'member.sort_order' }) },
       { queryKey: ['live', id, 'agenda'], queryFn: () => api.items('lt_agenda_items', { filter: { session: { _eq: id } }, sort: 'order_no', limit: -1 }) },
       { queryKey: ['live', 'members'], queryFn: () => api.items('lt_members', { filter: { status: { _eq: 'active' } }, sort: 'sort_order', limit: -1 }) },
     ],
