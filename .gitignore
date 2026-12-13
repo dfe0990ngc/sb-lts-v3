@@ -5,3 +5,4 @@ data/
 .env.live
 .env.local
 *.log
+scripts/.paperless-import-state.json*

@@ -51,3 +51,26 @@ Set `VITE_USE_MOCK=false` and `VITE_DIRECTUS_URL=...` in `.env` when connecting 
 - **Member Avatars**: Image uploads on `lt_members.avatar` via Directus 11 `/files` and `/assets/:id` image transforms, displayed in member cards, profiles, legislative tracker, measure detail, roll-call attendance, and vote sheets.
 - **Global Advance Search & Searchable Dropdowns**: Multi-keyword AND-logic full-text search across measures, PDF text, sessions, agenda items, committees, members, barangay reviews, and document movements, plus searchable relation dropdowns system-wide.
 - **Paginated Legislative Tracker & Timed Calendar**: Lean field projections, multi-filter toolbar (type, status, priority, year, author), configurable page sizes, paginated Board view, and chronological event/session times on the Calendar.
+
+## Paperless-ngx Document Import
+
+The importer in `scripts/import_paperless_documents.py` copies documents tagged for import from Paperless-ngx into the internal `lt_documents` collection.
+
+```bash
+python -m pip install -r scripts/requirements-import.txt
+cp .env.example .env
+# Set PAPERLESS_API_TOKEN and DIRECTUS_TOKEN in .env
+python scripts/import_paperless_documents.py --dry-run
+python scripts/import_paperless_documents.py
+```
+
+The default `.env` settings process `PAPERLESS_TAG_ID=138` and remove that tag after a successful import. The script maps:
+
+- `created` to `document_date`
+- `content` to `extracted_text`
+- the downloaded PDF to `file`
+- `document_author` to a matching `lt_members.full_name`
+- `title` to `title`
+- Committee Report, Ordinance, and Resolution values to `committee_report`, `signed_ordinance`, and `signed_resolution`
+
+Progress is displayed during import. Re-running the same command resumes interrupted imports using `scripts/.paperless-import-state.json`.
