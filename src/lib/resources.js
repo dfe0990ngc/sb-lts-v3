@@ -393,6 +393,28 @@ export const PARTS = {
   },
   committeeMembers: {
     title: 'Committee Memberships', collection: 'lt_committee_members', roles: staffCrud,
+    afterSave: async (saved, { id, body, old }) => {
+      const nextMember = saved?.member?.id ?? saved?.member ?? body?.member ?? old?.member?.id ?? old?.member;
+      const nextTerm = saved?.term?.id ?? saved?.term ?? body?.term ?? old?.term?.id ?? old?.term;
+      if (!nextMember || !nextTerm) return;
+
+      const existing = await api.items('lt_member_terms', {
+        filter: {
+          member: { _eq: nextMember },
+          term: { _eq: nextTerm },
+        },
+        limit: 1,
+      });
+      if ((existing.data || []).length) return;
+
+      const member = await api.item('lt_members', nextMember, { fields: 'id,position' });
+      if (!member?.data) return;
+      await api.create('lt_member_terms', {
+        member: nextMember,
+        term: nextTerm,
+        position: member.data.position || 'member',
+      });
+    },
     fields: [rel('committee', 'Committee', 'lt_committees', 'name', { required: true }), rel('member', 'Member', 'lt_members', 'full_name', { required: true }), sel('role', 'Role', ['chair', 'vice_chair', 'member'], { default: 'member' }), rel('term', 'Term', 'lt_terms', 'name')],
   },
   memberTerms: {

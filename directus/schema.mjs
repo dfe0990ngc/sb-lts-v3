@@ -648,11 +648,42 @@ async function ensureRolesAndPolicies() {
   }
 }
 
+async function syncMemberTermsFromCommitteeMembers() {
+  const memberships = await get('/items/lt_committee_members?fields=member.id,member.position,term.id&limit=-1');
+  const memberTerms = await get('/items/lt_member_terms?fields=member.id,term.id&limit=-1');
+  const existing = new Set(memberTerms
+    .filter((row) => row.member && row.term)
+    .map((row) => `${row.member.id || row.member}:${row.term.id || row.term}`));
+
+  let created = 0;
+  for (const membership of memberships) {
+    const memberId = membership.member?.id || membership.member;
+    const termId = membership.term?.id || membership.term;
+    if (!memberId || !termId) continue;
+
+    const key = `${memberId}:${termId}`;
+    if (existing.has(key)) continue;
+
+    await post('/items/lt_member_terms', {
+      member: memberId,
+      term: termId,
+      position: membership.member?.position || 'member',
+    });
+    existing.add(key);
+    created += 1;
+  }
+
+  if (created) {
+    console.log(`Synced ${created} committee member${created === 1 ? '' : 's'} into member terms.`);
+  }
+}
+
 async function main() {
   console.log('Migrating Directus 11 schema & policies...');
   await ensureCollections();
   await ensureRelations();
   await ensureRolesAndPolicies();
+  await syncMemberTermsFromCommitteeMembers();
   console.log('Directus 11 schema, relations, roles, and policies are ready.');
 }
 
