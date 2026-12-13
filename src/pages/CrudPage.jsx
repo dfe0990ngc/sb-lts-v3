@@ -170,7 +170,7 @@ export default function CrudPage({ cfg, parent }) {
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(parent ? 10 : cfg.card ? 12 : 25);
   const [sorting, setSorting] = useState([]);
-  const sort = sorting[0] ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` : cfg.sort;
+  const sort = cfg.sortRelation ? undefined : (sorting[0] ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` : cfg.sort);
 
   const effectiveFilter = useMemo(() => {
     if (!dq) return scope;
@@ -197,11 +197,27 @@ export default function CrudPage({ cfg, parent }) {
       filter: effectiveFilter,
       sort,
       search: !cfg.searchFields?.length && dq ? dq : undefined,
-      limit: size,
-      page,
+      limit: cfg.sortRelation ? -1 : size,
+      page: cfg.sortRelation ? undefined : page,
       meta: 'filter_count',
     }),
-    select: (r) => ({ list: cfg.transform ? cfg.transform(r.data) : r.data, total: r.meta?.filter_count ?? r.data.length }),
+    select: (r) => {
+      const transformed = cfg.transform ? cfg.transform(r.data) : r.data;
+      if (!cfg.sortRelation) return { list: transformed, total: r.meta?.filter_count ?? r.data.length };
+      const { key, sortField = 'sort_order', labelField = 'full_name' } = cfg.sortRelation;
+      const list = [...transformed].sort((a, b) => {
+        const am = a[key];
+        const bm = b[key];
+        const ao = Number(am?.[sortField]);
+        const bo = Number(bm?.[sortField]);
+        const an = Number.isFinite(ao) ? ao : 999;
+        const bn = Number.isFinite(bo) ? bo : 999;
+        return an - bn
+          || String(am?.[labelField] || '').localeCompare(String(bm?.[labelField] || ''), undefined, { numeric: true })
+          || String(rid(a[key]) || '').localeCompare(String(rid(b[key]) || ''));
+      });
+      return { list, total: list.length };
+    },
   });
   const list = rows.data?.list ?? [];
   const total = rows.data?.total ?? 0;
@@ -459,7 +475,7 @@ export default function CrudPage({ cfg, parent }) {
             {!table.getRowModel().rows.length && <p className="muted pad">No records.</p>}
           </div>
         )}
-        {!rows.isLoading && (
+        {!rows.isLoading && !cfg.sortRelation && (
           <Pagination
             page={page}
             size={size}

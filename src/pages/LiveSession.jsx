@@ -16,7 +16,6 @@ const nice = (s) => String(s || '').replace(/_/g, ' ');
 const plus = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const memberSortOrder = (member) => {
   const value = Number(member?.sort_order);
-  console.log('TEST:',value);
   return Number.isFinite(value) ? value : 999;
 };
 
