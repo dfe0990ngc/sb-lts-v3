@@ -619,6 +619,8 @@ async function ensureRolesAndPolicies() {
   const links = [
     [byName.get('secretariat')?.id, polSecretariat.id],
     [byName.get('member')?.id, polMember.id],
+    // Committee chairs remain SB members: grant the member policy as well as chair policy.
+    [byName.get('committee chair')?.id, polMember.id],
     [byName.get('committee chair')?.id, polChair.id],
     [byName.get('presiding officer')?.id, polPO.id],
     [byName.get('auditor')?.id, polAuditor.id],

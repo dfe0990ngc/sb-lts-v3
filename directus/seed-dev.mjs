@@ -38,7 +38,8 @@ async function main() {
   const uSec = await ensureUser('secretariat@stacruz-sis.site', 'Michael Ryan', 'Bajo', roleId('Secretariat'));
   const uVice = await ensureUser('vice@stacruz-sis.site', 'Charlotte', 'Gallego', roleId('Presiding Officer'));
   const uMem = await ensureUser('member@stacruz-sis.site', 'Maria', 'Santos', roleId('Member'));
-  const uChair = await ensureUser('chair@stacruz-sis.site', 'Jose', 'Reyes', roleId('Committee Chair'));
+  // Committee chair is an assignment, not a replacement for the Member login role.
+  const uChair = await ensureUser('chair@stacruz-sis.site', 'Jose', 'Reyes', roleId('Member'));
   await ensureUser('auditor@stacruz-sis.site', 'Ana', 'Auditor', roleId('Auditor'));
   await ensureUser('visitor@stacruz-sis.site', 'Vera', 'Visitor', roleId('Visitor'));
 
