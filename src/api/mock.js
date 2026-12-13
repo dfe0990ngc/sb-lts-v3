@@ -46,29 +46,29 @@ const db = {
     { id: 'u7', email: 'visitor@stacruz-sis.site', first_name: 'Vera', last_name: 'Visitor', role: roles[6], status: 'active', password: 'demo1234' },
   ],
   members: [
-    { id: 'm4', full_name: 'Hon. Charlotte Fernandez Gallego', user: 'u3', position: 'vice_mayor', salutation: "Ma'am", email: 'vice@stacruz-sis.site', avatar: null },
-    { id: 'm1', full_name: 'Hon. Maria Santos', user: 'u4', position: 'member', salutation: "Ma'am", email: 'member@stacruz-sis.site', avatar: null },
-    { id: 'm2', full_name: 'Hon. Jose Reyes', user: 'u5', position: 'member', salutation: 'Sir', email: 'chair@stacruz-sis.site', avatar: null },
-    { id: 'm3', full_name: 'Hon. Liza Cruz', user: null, position: 'member', salutation: "Ma'am", avatar: null },
-    { id: 'm5', full_name: 'Hon. Ramon Dela Peña', position: 'member', salutation: 'Sir', avatar: null },
-    { id: 'm6', full_name: 'Hon. Teresa Bautista', position: 'member', salutation: "Ma'am", avatar: null },
-    { id: 'm7', full_name: 'Hon. Carlo Mendoza', position: 'member', salutation: 'Sir', avatar: null },
-    { id: 'm8', full_name: 'Hon. Elena Ramos', position: 'member', salutation: "Ma'am", avatar: null },
-    { id: 'm9', full_name: 'Hon. Paolo Garcia', position: 'member', salutation: 'Sir', avatar: null },
-    { id: 'm10', full_name: 'Hon. Rina Lopez', position: 'ex_officio_abc', salutation: "Ma'am", avatar: null },
-    { id: 'm11', full_name: 'Hon. Marco Villanueva', position: 'ex_officio_sk', salutation: 'Sir', avatar: null },
-    { id: 'm12', full_name: 'Michael Ryan D. Bajo', user: 'u2', position: 'secretary', salutation: 'Sir', avatar: null },
+    { id: 'm4', sort_order: 0, full_name: 'Hon. Charlotte Fernandez Gallego', user: 'u3', position: 'vice_mayor', salutation: "Ma'am", email: 'vice@stacruz-sis.site', avatar: null },
+    { id: 'm1', sort_order: 1, full_name: 'Hon. Maria Santos', user: 'u4', position: 'member', salutation: "Ma'am", email: 'member@stacruz-sis.site', avatar: null },
+    { id: 'm2', sort_order: 2, full_name: 'Hon. Jose Reyes', user: 'u5', position: 'member', salutation: 'Sir', email: 'chair@stacruz-sis.site', avatar: null },
+    { id: 'm3', sort_order: 3, full_name: 'Hon. Liza Cruz', user: null, position: 'member', salutation: "Ma'am", avatar: null },
+    { id: 'm5', sort_order: 4, full_name: 'Hon. Ramon Dela Peña', position: 'member', salutation: 'Sir', avatar: null },
+    { id: 'm6', sort_order: 5, full_name: 'Hon. Teresa Bautista', position: 'member', salutation: "Ma'am", avatar: null },
+    { id: 'm7', sort_order: 6, full_name: 'Hon. Carlo Mendoza', position: 'member', salutation: 'Sir', avatar: null },
+    { id: 'm8', sort_order: 7, full_name: 'Hon. Elena Ramos', position: 'member', salutation: "Ma'am", avatar: null },
+    { id: 'm9', sort_order: 8, full_name: 'Hon. Paolo Garcia', position: 'member', salutation: 'Sir', avatar: null },
+    { id: 'm10', sort_order: 9, full_name: 'Hon. Rina Lopez', position: 'ex_officio_lnb', salutation: "Ma'am", avatar: null },
+    { id: 'm11', sort_order: 10, full_name: 'Hon. Marco Villanueva', position: 'ex_officio_sk', salutation: 'Sir', avatar: null },
+    { id: 'm12', sort_order: 999, full_name: 'Michael Ryan D. Bajo', user: 'u2', position: 'secretary', salutation: 'Sir', avatar: null },
   ].map((m) => ({ position: 'member', salutation: 'Sir', status: 'active', avatar: null, ...m })),
   measures: [
-    { id: 'ms1', reference_no: 'ORD-2026-0012', type: 'ordinance', title: 'Single-Use Plastic Regulation Ordinance', summary: 'Regulates single-use plastics in public markets.', author: 'm1', status: 'second_reading', priority: 'high', date_filed: day(-60), target_date: day(20) },
-    { id: 'ms2', reference_no: 'ORD-2026-0013', type: 'ordinance', title: 'Tourism Development Fee Ordinance', summary: 'Environmental fee for tourism sites.', author: 'm2', status: 'in_committee', priority: 'normal', date_filed: day(-45), target_date: day(-3) },
-    { id: 'ms3', reference_no: 'RES-2026-0041', type: 'resolution', title: 'Resolution Commending Barangay Responders', summary: 'Commendation for typhoon response.', author: 'm1', status: 'under_review', priority: 'normal', date_filed: day(-5) },
-    { id: 'ms4', reference_no: 'ORD-2026-0014', type: 'ordinance', title: 'Local Traffic Code Amendment', summary: 'Amends traffic penalties and designated parking zones.', author: 'm3', status: 'sp_review', priority: 'urgent', date_filed: day(-90), date_approved: day(-14), date_transmitted_mayor: day(-12), date_signed: day(-9), date_sp_transmitted: day(-7), sp_review_due: day(23), sp_resolution_no: '' },
-    { id: 'ms5', reference_no: 'RES-2026-0042', type: 'resolution', title: 'Resolution Adopting the Annual Investment Plan (AIP)', summary: 'Adopts the CY 2027 Municipal Annual Investment Program.', author: 'm1', status: 'transmitted', priority: 'high', date_filed: day(-30), date_approved: day(-6), date_transmitted_mayor: day(-4) },
-    { id: 'ms6', reference_no: 'ORD-2026-0015', type: 'ordinance', title: 'Barangay Health Workers Incentive Ordinance', summary: 'Monthly incentives for BHWs.', author: 'm1', status: 'draft', priority: 'normal', date_filed: null },
-    { id: 'ms7', reference_no: 'ORD-2026-0016', type: 'ordinance', title: 'Ecological Solid Waste Management Support Ordinance', summary: 'Institutionalizes waste segregation and penalties in public areas.', author: 'm5', status: 'calendared', priority: 'normal', date_filed: day(-10), target_date: day(30) },
-    { id: 'ms8', reference_no: 'ORD-2026-0011', type: 'ordinance', title: 'Municipal Disaster Risk Reduction Fund Utilization Ordinance', summary: 'Guidelines for quick response fund deployment.', author: 'm7', status: 'committee_report', priority: 'high', date_filed: day(-52), target_date: day(12) },
-    { id: 'ms9', reference_no: 'ORD-2026-0009', type: 'ordinance', title: 'Public Market Stallholders Fair Leasing Code', summary: 'Updates stall rental schedules and renewal guidelines.', author: 'm2', status: 'effective', priority: 'normal', date_filed: day(-140), date_approved: day(-95), date_signed: day(-88), date_sp_transmitted: day(-85), date_sp_reviewed: day(-58), sp_resolution_no: 'SP Res. No. 2026-312', sp_action: 'Declared valid and operative', date_posted: day(-55), date_effective: day(-40) },
+    { id: 'ms1', reference_no: 'ORD. NO. 2026-12', type: 'ordinance', title: 'Single-Use Plastic Regulation Ordinance', summary: 'Regulates single-use plastics in public markets.', author: 'm1', status: 'second_reading', priority: 'high', date_filed: day(-60), target_date: day(20) },
+    { id: 'ms2', reference_no: 'ORD. NO. 2026-13', type: 'ordinance', title: 'Tourism Development Fee Ordinance', summary: 'Environmental fee for tourism sites.', author: 'm2', status: 'in_committee', priority: 'normal', date_filed: day(-45), target_date: day(-3) },
+    { id: 'ms3', reference_no: 'RES. No. 2026-41', type: 'resolution', title: 'Resolution Commending Barangay Responders', summary: 'Commendation for typhoon response.', author: 'm1', status: 'under_review', priority: 'normal', date_filed: day(-5) },
+    { id: 'ms4', reference_no: 'ORD. NO. 2026-14', type: 'ordinance', title: 'Local Traffic Code Amendment', summary: 'Amends traffic penalties and designated parking zones.', author: 'm3', status: 'sp_review', priority: 'urgent', date_filed: day(-90), date_approved: day(-14), date_transmitted_mayor: day(-12), date_signed: day(-9), date_sp_transmitted: day(-7), sp_review_due: day(23), sp_resolution_no: '' },
+    { id: 'ms5', reference_no: 'RES. No. 2026-42', type: 'resolution', title: 'Resolution Adopting the Annual Investment Plan (AIP)', summary: 'Adopts the CY 2027 Municipal Annual Investment Program.', author: 'm1', status: 'adopted', priority: 'high', date_filed: day(-30), date_approved: day(-6) },
+    { id: 'ms6', reference_no: 'ORD. NO. 2026-15', type: 'ordinance', title: 'Barangay Health Workers Incentive Ordinance', summary: 'Monthly incentives for BHWs.', author: 'm1', status: 'draft', priority: 'normal', date_filed: null },
+    { id: 'ms7', reference_no: 'ORD. NO. 2026-16', type: 'ordinance', title: 'Ecological Solid Waste Management Support Ordinance', summary: 'Institutionalizes waste segregation and penalties in public areas.', author: 'm5', status: 'calendared', priority: 'normal', date_filed: day(-10), target_date: day(30) },
+    { id: 'ms8', reference_no: 'ORD. NO. 2026-11', type: 'ordinance', title: 'Municipal Disaster Risk Reduction Fund Utilization Ordinance', summary: 'Guidelines for quick response fund deployment.', author: 'm7', status: 'committee_report', priority: 'high', date_filed: day(-52), target_date: day(12) },
+    { id: 'ms9', reference_no: 'ORD. NO. 2026-09', type: 'ordinance', title: 'Public Market Stallholders Fair Leasing Code', summary: 'Updates stall rental schedules and renewal guidelines.', author: 'm2', status: 'effective', priority: 'normal', date_filed: day(-140), date_approved: day(-95), date_signed: day(-88), date_sp_transmitted: day(-85), date_sp_reviewed: day(-58), sp_resolution_no: 'SP Res. No. 2026-312', sp_action: 'Declared valid and operative', date_posted: day(-55), date_effective: day(-40) },
   ],
   history: [
     { id: 'h1', measure: 'ms1', from_status: 'first_reading', to_status: 'in_committee', acted_by: 'u2', acted_at: ts(-30), remarks: 'Referred to Committee on Environment' },
@@ -80,7 +80,7 @@ const db = {
     { id: 'd1', title: 'Draft Ordinance: Single-Use Plastics', doc_type: 'draft', measure: 'ms1', file: 'f1', version_no: 2, confidentiality: 'public', status: 'final', document_date: day(-40), physical_location: 'Cabinet A · Folder 12', extracted_text: 'Section 1. Title. This ordinance regulates single-use plastic bags, straws and sachets in public markets. Penalties: P1,000 for first offense.' },
     { id: 'd2', title: 'Committee Report: Plastics Regulation', doc_type: 'committee_report', measure: 'ms1', file: 'f2', version_no: 1, confidentiality: 'public', status: 'final', document_date: day(-8), physical_location: 'Cabinet A · Folder 12', extracted_text: 'The Committee on Environment recommends favorable action with amendments on the penalty schedule and the transition period.' },
     { id: 'd3', title: 'Draft: Tourism Development Fee', doc_type: 'draft', measure: 'ms2', file: 'f3', version_no: 1, confidentiality: 'public', status: 'draft', document_date: day(-44), extracted_text: 'An ordinance imposing an environmental fee on visitors to tourism sites to fund conservation and waste management.' },
-    { id: 'd4', title: 'Signed Ordinance: Local Traffic Code Amendment', doc_type: 'signed_copy', measure: 'ms4', file: 'f4', version_no: 1, confidentiality: 'public', status: 'final', document_date: day(-9), physical_location: 'SP Transmittal Binder 2026', extracted_text: 'Approved and signed ordinance transmitted to the Sangguniang Panlalawigan of Davao del Sur for review.' },
+    { id: 'd4', title: 'Signed Ordinance: Local Traffic Code Amendment', doc_type: 'signed_ordinance', measure: 'ms4', author: 'm4', file: 'f4', version_no: 1, confidentiality: 'public', status: 'final', document_date: day(-9), physical_location: 'SP Transmittal Binder 2026', extracted_text: 'Approved and signed ordinance transmitted to the Sangguniang Panlalawigan of Davao del Sur for review.' },
     { id: 'd5', title: 'Committee Report: Disaster Risk Fund Ordinance', doc_type: 'committee_report', measure: 'ms8', file: 'f5', version_no: 1, confidentiality: 'public', status: 'final', document_date: day(-11), extracted_text: 'Joint Committee on Finance and Planning recommends approval on Second Reading.' },
     { id: 'd6', title: 'Draft: Ecological Solid Waste Support Ordinance', doc_type: 'draft', measure: 'ms7', file: 'f6', version_no: 1, confidentiality: 'public', status: 'final', document_date: day(-10), extracted_text: 'Support to Ecological Solid Waste Management and prescribing penalties for violation thereof.' },
   ],
@@ -142,10 +142,11 @@ Object.assign(db, {
   ],
   lt_events: [{ id: 'e1', title: 'Public hearing: Tourism Fee Ordinance', event_type: 'hearing', start_at: `${day(5)}T09:30`, end_at: `${day(5)}T11:30`, venue: 'Session Hall' }],
   lt_document_versions: [{ id: 'dv1', document: 'd1', version_no: 1, file: 'f0', uploaded_at: ts(-30) }],
-  lt_settings: [{ id: 1, lgu_name: 'Municipality of Sta. Cruz', province: 'Davao del Sur', ref_format: '{TYPE}-{YYYY}-{SEQ4}', barangay_review_days: 30 }],
   lt_document_types: [
     { id: 'dt1', name: 'Committee Report', code: 'committee_report', applies_to: 'ordinance', is_active: true },
-    { id: 'dt2', name: 'SP Review Resolution', code: 'sp_review_action', applies_to: 'ordinance', is_active: true },
+    { id: 'dt2', name: 'Signed Ordinance', code: 'signed_ordinance', applies_to: 'ordinance', is_active: true },
+    { id: 'dt3', name: 'Signed Resolution', code: 'signed_resolution', applies_to: 'resolution', is_active: true },
+    { id: 'dt4', name: 'SP Review Resolution', code: 'sp_review_action', applies_to: 'resolution', is_active: true },
   ],
   lt_document_movements: [
     { id: 'mv1', measure: 'ms1', document: 'd1', from_unit: 'Office of the Sangguniang Bayan (Secretariat)', to_unit: 'SB Committee', date_out: day(-30), date_received: day(-29), released_by: 'Michael Ryan D. Bajo', received_by: 'Committee on Environment', remarks: 'Referred for committee hearing' },
@@ -192,6 +193,7 @@ const strip = ({ password, ...u }) => u;
 
 const expand = (c, r) => {
   if (c === 'lt_measures') return { ...r, author: db.members.find((m) => m.id === r.author) || null };
+  if (c === 'lt_attendance') return { ...r, member: db.members.find((m) => m.id === r.member) || null };
   if (c === 'lt_measure_history') return { ...r, acted_by: strip(db.users.find((x) => x.id === r.acted_by) || {}) };
   if (c === 'lt_documents') return { ...r, measure_obj: db.measures.find((m) => m.id === r.measure) || null };
   if (c === 'lt_document_movements') return { ...r, measure_obj: db.measures.find((m) => m.id === r.measure) || null, document_obj: db.documents.find((d) => d.id === r.document) || null };
@@ -298,7 +300,10 @@ export async function mockRequest(method, path, { body, params } = {}) {
       const desc = String(p.sort).startsWith('-');
       const f = String(p.sort).replace(/^-/, '');
       rows = [...rows].sort((x, y) => {
-        const vx = x[f] ?? '', vy = y[f] ?? '';
+        const rawX = getPath(x, f);
+        const rawY = getPath(y, f);
+        const vx = typeof rawX === 'object' && rawX !== null ? (rawX.id ?? '') : (rawX ?? '');
+        const vy = typeof rawY === 'object' && rawY !== null ? (rawY.id ?? '') : (rawY ?? '');
         const cmp = typeof vx === 'number' && typeof vy === 'number' ? vx - vy : String(vx).localeCompare(String(vy), undefined, { numeric: true });
         return desc ? -cmp : cmp;
       });
@@ -316,7 +321,12 @@ export async function mockRequest(method, path, { body, params } = {}) {
   }
   if (method === 'POST') {
     const r = { id: uid(), ...body };
-    if (c === 'lt_measures') { r.status = 'draft'; r.reference_no ||= `RES-2026-${db.measures.length + 20}`; }
+    if (c === 'lt_measures') {
+      r.status = 'draft';
+      r.reference_no ||= r.type === 'resolution'
+        ? `RES. No. 2026-${String(db.measures.length + 20).padStart(2, '0')}`
+        : `ORD. NO. 2026-${String(db.measures.length + 20).padStart(2, '0')}`;
+    }
     db[key].push(r);
     return { data: expand(c, r) };
   }

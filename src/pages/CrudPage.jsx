@@ -65,7 +65,14 @@ function ImagePicker({ id, value, required, onChange }) {
 
 const Field = memo(function Field({ f, value, onChange, options }) {
   const id = `f-${f.key}`;
-  const c = { id, required: f.required, value: value ?? '', onChange: (e) => onChange(f.key, e.target.value) };
+  const c = {
+    id,
+    required: f.required,
+    value: value ?? '',
+    onChange: (e) => onChange(f.key, e.target.value),
+    ...(f.min != null ? { min: f.min } : {}),
+    ...(f.max != null ? { max: f.max } : {}),
+  };
   if (f.type === 'checkbox') {
     return (
       <label className="check">
@@ -108,7 +115,12 @@ const Field = memo(function Field({ f, value, onChange, options }) {
 
 function RecordForm({ fields, options, row, defaults, save, onClose }) {
   const shown = fields.filter((f) => f.form !== false);
-  const [v, setV] = useState(() => Object.fromEntries(shown.map((f) => [f.key, row ? norm(f, row[f.key]) : defaults?.[f.key] ?? f.default ?? ''])));
+  const [v, setV] = useState(() => Object.fromEntries(shown.map((f) => [
+    f.key,
+    row
+      ? (row[f.key] == null ? (f.default ?? '') : norm(f, row[f.key]))
+      : (defaults?.[f.key] ?? f.default ?? ''),
+  ])));
   const onChange = useCallback((k, val) => setV((s) => ({ ...s, [k]: val })), []);
   const submit = (e) => {
     e.preventDefault();
@@ -158,7 +170,7 @@ export default function CrudPage({ cfg, parent }) {
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(parent ? 10 : cfg.card ? 12 : 25);
   const [sorting, setSorting] = useState([]);
-  const sort = sorting[0] ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` : cfg.sort;
+  const sort = cfg.sortRelation ? undefined : (sorting[0] ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` : cfg.sort);
 
   const effectiveFilter = useMemo(() => {
     if (!dq) return scope;
@@ -172,7 +184,7 @@ export default function CrudPage({ cfg, parent }) {
     const extra = visibleRelFields.flatMap((f) => (
       f.rel.collection === 'directus_users'
         ? [`${f.key}.id`, `${f.key}.${f.rel.label}`, `${f.key}.last_name`, `${f.key}.email`]
-        : [`${f.key}.id`, `${f.key}.${f.rel.label}`]
+        : [`${f.key}.id`, `${f.key}.${f.rel.label}`, ...(f.rel.collection === 'lt_members' ? [`${f.key}.sort_order`] : [])]
     ));
     return ['*', ...extra].join(',');
   }, [visibleRelFields]);
@@ -185,14 +197,48 @@ export default function CrudPage({ cfg, parent }) {
       filter: effectiveFilter,
       sort,
       search: !cfg.searchFields?.length && dq ? dq : undefined,
-      limit: size,
-      page,
+      limit: cfg.sortRelation ? -1 : size,
+      page: cfg.sortRelation ? undefined : page,
       meta: 'filter_count',
     }),
     select: (r) => ({ list: cfg.transform ? cfg.transform(r.data) : r.data, total: r.meta?.filter_count ?? r.data.length }),
   });
-  const list = rows.data?.list ?? [];
-  const total = rows.data?.total ?? 0;
+  const relationMembers = useQuery({
+    queryKey: ['crud-sort-members', cfg.sortRelation?.key || null],
+    enabled: !!cfg.sortRelation,
+    queryFn: () => api.items('lt_members', {
+      fields: 'id,full_name,sort_order',
+      sort: 'sort_order',
+      limit: -1,
+    }),
+    select: (r) => r.data,
+  });
+  const list = useMemo(() => {
+    const base = rows.data?.list ?? [];
+    if (!cfg.sortRelation) return base;
+    const { key, sortField = 'sort_order', labelField = 'full_name' } = cfg.sortRelation;
+    const memberMap = new Map((relationMembers.data || []).map((member) => [member.id, member]));
+    return [...base].sort((a, b) => {
+      const aid = rid(a[key]);
+      const bid = rid(b[key]);
+      const am = typeof a[key] === 'object' && a[key] ? a[key] : memberMap.get(aid);
+      const bm = typeof b[key] === 'object' && b[key] ? b[key] : memberMap.get(bid);
+      const aMember = memberMap.get(aid) || am;
+      const bMember = memberMap.get(bid) || bm;
+      const ao = Number(aMember?.[sortField]);
+      const bo = Number(bMember?.[sortField]);
+      const an = Number.isFinite(ao) ? ao : 999;
+      const bn = Number.isFinite(bo) ? bo : 999;
+      return an - bn
+        || String(aMember?.[labelField] || am?.[labelField] || '').localeCompare(
+          String(bMember?.[labelField] || bm?.[labelField] || ''),
+          undefined,
+          { numeric: true }
+        )
+        || String(aid || '').localeCompare(String(bid || ''));
+    });
+  }, [rows.data?.list, relationMembers.data, cfg.sortRelation]);
+  const total = cfg.sortRelation ? list.length : (rows.data?.total ?? 0);
 
   const stats = useQuery({
     queryKey: ['crud-enrich', cfg.collection, list.map((r) => r.id).join(',')],
@@ -447,7 +493,7 @@ export default function CrudPage({ cfg, parent }) {
             {!table.getRowModel().rows.length && <p className="muted pad">No records.</p>}
           </div>
         )}
-        {!rows.isLoading && (
+        {!rows.isLoading && !cfg.sortRelation && (
           <Pagination
             page={page}
             size={size}

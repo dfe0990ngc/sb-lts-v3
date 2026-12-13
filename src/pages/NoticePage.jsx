@@ -137,7 +137,7 @@ export default function NoticePage() {
       { queryKey: ['notice', 'session', id], queryFn: () => api.item('lt_sessions', id) },
       { queryKey: ['crud', 'lt_agenda_items', { session: { _eq: id } }], queryFn: () => api.items('lt_agenda_items', { filter: { session: { _eq: id } }, sort: 'order_no', limit: -1 }) },
       { queryKey: ['settings'], queryFn: () => api.items('lt_settings') },
-      { queryKey: ['notice', 'members'], queryFn: () => api.items('lt_members', { filter: { status: { _eq: 'active' } }, sort: 'full_name', limit: -1 }) },
+      { queryKey: ['notice', 'members'], queryFn: () => api.items('lt_members', { filter: { status: { _eq: 'active' } }, sort: 'sort_order', limit: -1 }) },
     ],
   });
 
@@ -154,8 +154,12 @@ export default function NoticePage() {
   const allMembers = mem.data?.data || [];
   const recipients = useMemo(() => {
     const list = allMembers.filter((m) => m.position !== 'secretary');
-    const orderPos = { vice_mayor: 0, member: 1, ex_officio_abc: 2, ex_officio_sk: 3 };
-    return [...list].sort((x, y) => (orderPos[x.position] ?? 9) - (orderPos[y.position] ?? 9) || x.full_name.localeCompare(y.full_name));
+    const orderPos = { vice_mayor: 0, member: 1, ex_officio_lnb: 2, ex_officio_ipmr: 3, ex_officio_sk: 4 };
+    return [...list].sort((x, y) => (
+      (Number(x.sort_order ?? 999) - Number(y.sort_order ?? 999)) ||
+      (orderPos[x.position] ?? 9) - (orderPos[y.position] ?? 9) ||
+      x.full_name.localeCompare(y.full_name)
+    ));
   }, [allMembers]);
 
   if ([s, a, st, mem].some((q) => q.isLoading)) return <Loading />;
@@ -203,10 +207,10 @@ export default function NoticePage() {
         <Link className="back-link" style={{ margin: 0 }} to={`/sessions/${id}`}>
           <ArrowLeft size={15} /> Back to session
         </Link>
-        <div className="row" style={{ flexWrap: 'wrap' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>
+        <div className="row notice-controls">
+          <label className="notice-member-field">
             <Users size={14} />
-            <select aria-label="Select member notice" value={target} onChange={(e) => setTarget(e.target.value)} style={{ width: 'auto', minHeight: 36 }}>
+            <select aria-label="Select member notice" value={target} onChange={(e) => setTarget(e.target.value)}>
               <option value="all">All active members ({recipients.length} notices)</option>
               {recipients.map((m) => (
                 <option key={m.id} value={m.id}>{m.full_name} ({POSITION_LABEL[m.position] || 'Member'})</option>
@@ -257,7 +261,7 @@ export default function NoticePage() {
         {pdfPreview && (
           <>
             <div className="pdf">
-              <iframe title="Notice of Session Folio PDF" src={pdfPreview.url} style={{ height: '72dvh' }} />
+              <iframe title="Notice of Session Folio PDF" src={pdfPreview.url} />
             </div>
             <div className="row end" style={{ marginTop: 12 }}>
               <a className="btn" href={pdfPreview.url} download={pdfPreview.filename}>

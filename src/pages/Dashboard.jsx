@@ -117,17 +117,34 @@ export default function Dashboard() {
     const mine = ms.filter((m) => m.author?.user === user.id);
     const refOpen = referrals.data || [];
     const refOverdue = refOpen.filter((r) => r.status === 'overdue' || (r.date_due && r.date_due < today));
-    const inTransit = (movements.data || []).filter((mv) => !mv.date_received);
+    const movementRows = movements.data || [];
+    const measureById = new Map(ms.map((m) => [m.id, m]));
+    const inTransit = movementRows.filter((mv) => {
+      if (mv.date_received) return false;
+      const measureId = mv.measure?.id ?? mv.measure;
+      if (!measureId) return true;
+      const measure = measureById.get(measureId);
+      if (!measure) return true;
+      if (measure.type !== 'resolution') return true;
+      const destination = String(mv.to_unit || '').toLowerCase();
+      if (measure.status === 'transmitted') return destination.includes('mayor');
+      if (measure.status === 'sp_review') return destination.includes('panlalawigan') || destination.includes('sp');
+      return false;
+    });
     const brgyOpen = brgy.data || [];
     const spReview = ms.filter((m) => m.status === 'sp_review');
-    const enactedList = ms.filter((m) => ['signed', 'sp_review', 'published', 'effective', 'archived'].includes(m.status));
+    const signature = ms.filter((m) => m.status === 'transmitted');
+    const enactedList = ms.filter((m) =>
+      (m.type === 'resolution' && ['adopted', 'archived'].includes(m.status)) ||
+      (m.type === 'ordinance' && ['signed', 'sp_review', 'published', 'effective', 'archived'].includes(m.status))
+    );
     const nonDraft = ms.filter((m) => m.status !== 'draft').length;
     return {
       counts: Object.entries(by).sort((a, b) => b[1] - a[1]),
       active: ms.filter((m) => !isFinal(m.status)),
       action: ms.filter((m) => ['filed', 'under_review'].includes(m.status)),
-      transmittal: ms.filter((m) => ['approved', 'adopted', 'signed'].includes(m.status)),
-      signature: ms.filter((m) => m.status === 'transmitted'),
+      transmittal: ms.filter((m) => m.type === 'ordinance' ? ['approved', 'signed'].includes(m.status) : false),
+      signature,
       spReview,
       overdue: ms.filter((m) => m.target_date && m.target_date < today && !isFinal(m.status)),
       refOverdue,
@@ -136,7 +153,10 @@ export default function Dashboard() {
       mine,
       attention: mine.filter((m) => ['draft', 'returned'].includes(m.status)),
       approval: ms.filter((m) => ['second_reading', 'third_reading', 'approved'].includes(m.status)),
-      enacted: ms.filter((m) => ['signed', 'published', 'effective'].includes(m.status)).length,
+      enacted: ms.filter((m) =>
+        (m.type === 'resolution' && ['adopted', 'archived'].includes(m.status)) ||
+        (m.type === 'ordinance' && ['signed', 'published', 'effective'].includes(m.status))
+      ).length,
       enactRate: nonDraft ? Math.round((enactedList.length / nonDraft) * 100) : 0,
       myTasks: tasks.filter((t) => t.assigned_user === user.id),
       latest: [...ms].filter((m) => m.status !== 'draft').sort((a, b) => String(b.date_filed).localeCompare(String(a.date_filed))).slice(0, 8),

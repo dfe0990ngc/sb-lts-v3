@@ -35,13 +35,13 @@ const AGENDA = {
     { key: 'remarks', label: 'Remarks', type: 'textarea', list: false, full: true },
   ],
 };
-const POS = ['vice_mayor', 'member', 'ex_officio_abc', 'ex_officio_sk', 'secretary'];
+const POS = ['vice_mayor', 'member', 'ex_officio_lnb', 'ex_officio_ipmr', 'ex_officio_sk', 'secretary'];
 export const DOC = {
   title: 'Documents',
   collection: 'lt_documents',
   sort: '-document_date',
   fileField: 'file',
-  searchFields: ['title', 'extracted_text', 'doc_type', 'physical_location', 'measure.reference_no', 'measure.title'],
+  searchFields: ['title', 'extracted_text', 'doc_type', 'physical_location', 'author.full_name', 'measure.reference_no', 'measure.title'],
   roles: { view: ALL, create: S, update: S, delete: S },
   onFile: async (file) => ({ extracted_text: await pdfText(file) }),
   beforeSave: async (b, old, user) => {
@@ -63,7 +63,7 @@ export const DOC = {
     const prevFile = old?.file?.id ?? old?.file;
     const nextFile = saved?.file?.id ?? saved?.file ?? body?.file;
     const action = !id
-      ? (docType === 'committee_report' ? 'Committee report attached' : docType === 'signed_copy' ? 'Signed copy uploaded' : 'Document attached')
+      ? (docType === 'committee_report' ? 'Committee report attached' : ['signed_copy', 'signed_ordinance', 'signed_resolution'].includes(docType) ? 'Signed copy uploaded' : 'Document attached')
       : (nextFile && nextFile !== prevFile ? 'New document version uploaded' : null);
     if (!action) return;
     await api.logHistory({
@@ -75,9 +75,10 @@ export const DOC = {
   },
   fields: [
     { key: 'title', label: 'Document title', required: true, full: true },
-    sel('doc_type', 'Type', ['draft', 'committee_report', 'signed_copy', 'sp_review_action', 'minutes', 'agenda', 'other'], { required: true }),
+    sel('doc_type', 'Type', ['draft', 'committee_report', 'signed_ordinance', 'signed_resolution', 'signed_copy', 'sp_review_action', 'minutes', 'agenda', 'other'], { required: true }),
     sel('confidentiality', 'Access level', ['public', 'internal', 'restricted'], { default: 'internal' }),
     rel('measure', 'Measure', 'lt_measures', 'reference_no'),
+    rel('author', 'Author', 'lt_members', 'full_name', { list: false, hint: 'For archived or uploaded measures' }),
     rel('session', 'Session', 'lt_sessions', 'session_no', { list: false }),
     rel('committee', 'Committee', 'lt_committees', 'name', { list: false }),
     rel('barangay_submission', 'Barangay submission', 'lt_barangay_submissions', 'title', { list: false }),
@@ -126,7 +127,7 @@ const MOVEMENTS = {
 
 export const RESOURCES = [
   {
-    path: '/members', title: 'Members', collection: 'lt_members', sort: 'full_name', roles: internalCrud, titleOf: (r) => r.full_name,
+    path: '/members', title: 'Members', collection: 'lt_members', sort: 'sort_order', roles: internalCrud, titleOf: (r) => r.full_name,
     searchFields: ['full_name', 'position', 'email', 'phone'],
     card: C.MemberCard, enrich: C.enrichMembers, insights: C.MembersInsight, insight: C.MemberInsight,
     parts: [{ cfg: 'memberTerms', key: 'member' }, { cfg: 'committeeMembers', key: 'member' }, { cfg: 'authored', key: 'author' }],
@@ -134,6 +135,7 @@ export const RESOURCES = [
       { key: 'avatar', label: 'Member photo / avatar', type: 'image', list: false, full: true, hint: 'Uploaded to Directus 11 Files (PNG, JPG, WebP)' },
       { key: 'full_name', label: 'Full name', required: true, full: true },
       sel('position', 'Current position', POS, { required: true }),
+      { key: 'sort_order', label: 'Election / call order', type: 'number', required: true, default: 999, min: 0, list: true, hint: 'Lower numbers appear first.' },
       sel('salutation', 'Notice salutation', ['Sir', "Ma'am", "Ma'am/Sir"], { default: 'Sir', list: false, hint: 'Used on printable Notice of Session letters' }),
       { key: 'email', label: 'Email', type: 'email' },
       { key: 'phone', label: 'Phone', list: false },
@@ -386,7 +388,7 @@ export const PARTS = {
   },
   agenda: { ...AGENDA, title: 'Agenda (Order of Business)', path: '/agenda', parts: [] },
   attendance: {
-    title: 'Attendance', collection: 'lt_attendance', roles: internalCrud,
+    title: 'Attendance', collection: 'lt_attendance', sortRelation: { key: 'member', sortField: 'sort_order', labelField: 'full_name' }, sort: 'member.sort_order', roles: internalCrud,
     fields: [rel('member', 'Member', 'lt_members', 'full_name', { required: true }), sel('status', 'Status', ['present', 'absent', 'excused', 'late'], { default: 'present' }), { key: 'remarks', label: 'Remarks', full: true }],
   },
   committeeMembers: {

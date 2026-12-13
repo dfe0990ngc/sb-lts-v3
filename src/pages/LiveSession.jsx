@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Circle, CircleDot, FileText, Gavel, Maximize2, Minimize2, Monitor, Play, Plus, Users } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Circle, CircleDot, Maximize2, Minimize2, Monitor, Play, Plus, Users } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { Card, Dialog, ErrorMsg, Loading, MemberAvatar, StatusBadge } from '../components/ui';
 import RelSelect from '../components/RelSelect';
 import VoteGrid from '../components/VoteGrid';
-import { ACTIONS, CREED, POSITION_LABEL, READING, itemText, rid, secOf, sortItems, tag, clock, longDate } from '../lib/agendaSections';
+import { ACTIONS, CREED, POSITION_LABEL, READING, itemText, ordinal, rid, secOf, sortItems, tag, clock, longDate } from '../lib/agendaSections';
 import { nextSteps } from '../lib/workflow';
 
 const ATT = ['present', 'late', 'absent', 'excused'];
 const RES = { approved: 'passed', referred: 'referred', deferred: 'deferred', disapproved: 'deferred' };
 const nice = (s) => String(s || '').replace(/_/g, ' ');
 const plus = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const memberSortOrder = (member) => {
+  const value = Number(member?.sort_order);
+  return Number.isFinite(value) ? value : 999;
+};
 
 // Live mode: full-page & projector-fullscreen Order of Business runner with roll call, inline voting, readings, and committee referral.
 export default function LiveSession() {
@@ -21,6 +25,7 @@ export default function LiveSession() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const stageRef = useRef(null);
+  const projected = new URLSearchParams(window.location.search).get('projection') === '1';
 
   const [note, setNote] = useState('');
   const [focus, setFocus] = useState(null);
@@ -33,13 +38,44 @@ export default function LiveSession() {
   const [isFs, setIsFs] = useState(false);
   const [projector, setProjector] = useState(true);
   const [fsNote, setFsNote] = useState('');
+  const [projectionDefault, setProjectionDefault] = useState(true);
+  const [projectionExited, setProjectionExited] = useState(
+    projected && window.localStorage.getItem(`lt-live-exit-${id}`) === '1'
+  );
+  const [ceremony, setCeremony] = useState(null);
+  const [ceremonyPathIndex, setCeremonyPathIndex] = useState(0);
+  const lastAutoCeremonyRef = useRef(null);
+  const projectionInitialSyncRef = useRef(true);
+
+  const ceremonies = [
+    {
+      id: 'prayer',
+      label: 'Prayer',
+      paths: ['/start-session-vids/prayer.mp4', '/start-session-vids/prayer.webm', '/start-session-vids/prayer.mov'],
+    },
+    {
+      id: 'national-anthem',
+      label: 'National Anthem',
+      paths: ['/start-session-vids/national-anthem.mp4', '/start-session-vids/national-anthem.webm', '/start-session-vids/national_anthem.mp4', '/start-session-vids/national anthem.mp4'],
+    },
+    {
+      id: 'provincial-hymn',
+      label: 'Provincial Hymn',
+      paths: ['/start-session-vids/provincial-hymn.mp4', '/start-session-vids/provincial-hymn.webm', '/start-session-vids/provincial_hymn.mp4', '/start-session-vids/provincial hymn.mp4'],
+    },
+    {
+      id: 'municipal-hymn',
+      label: 'Municipal Hymn',
+      paths: ['/start-session-vids/municipal-hymn.mp4', '/start-session-vids/municipal-hymn.webm', '/start-session-vids/municipal_hymn.mp4', '/start-session-vids/municipal hymn.mp4'],
+    },
+  ];
 
   const [s, att, agenda, members] = useQueries({
     queries: [
       { queryKey: ['live', id, 'session'], queryFn: () => api.item('lt_sessions', id) },
-      { queryKey: ['live', id, 'att'], queryFn: () => api.items('lt_attendance', { filter: { session: { _eq: id } }, limit: -1 }) },
+      { queryKey: ['live', id, 'att'], queryFn: () => api.items('lt_attendance', { filter: { session: { _eq: id } }, limit: -1, sort: 'member.sort_order' }) },
       { queryKey: ['live', id, 'agenda'], queryFn: () => api.items('lt_agenda_items', { filter: { session: { _eq: id } }, sort: 'order_no', limit: -1 }) },
-      { queryKey: ['live', 'members'], queryFn: () => api.items('lt_members', { filter: { status: { _eq: 'active' } }, sort: 'full_name', limit: -1 }) },
+      { queryKey: ['live', 'members'], queryFn: () => api.items('lt_members', { filter: { status: { _eq: 'active' } }, sort: 'sort_order', limit: -1 }) },
     ],
   });
 
@@ -60,6 +96,44 @@ export default function LiveSession() {
   const all = members.data?.data || [];
 
   const cur = items.find((i) => i.id === focus) || items.find((i) => i.result === 'pending') || items[items.length - 1] || null;
+  const projectedIdentity = projected && (
+    projectionDefault ||
+    projectionExited ||
+    ['completed', 'cancelled'].includes(ses?.status)
+  );
+
+  useEffect(() => {
+    if (!('BroadcastChannel' in window)) return undefined;
+    const channel = new BroadcastChannel(`live-session-${id}`);
+    let onStorage = null;
+    if (projected) {
+      channel.onmessage = (event) => {
+        if (event.data?.type === 'focus') {
+          if (event.data.manual) setProjectionDefault(false);
+          setFocus(event.data.id);
+        }
+        if (event.data?.type === 'exit') setProjectionExited(true);
+        if (event.data?.type === 'attendance') {
+          qc.invalidateQueries({ queryKey: ['live', id, 'att'] });
+        }
+      };
+      onStorage = (event) => {
+        if (event.key === `lt-live-exit-${id}`) setProjectionExited(event.newValue === '1');
+        if (event.key === `lt-live-attendance-${id}`) {
+          qc.invalidateQueries({ queryKey: ['live', id, 'att'] });
+        }
+      };
+      window.addEventListener('storage', onStorage);
+    } else {
+      const manual = !projectionInitialSyncRef.current;
+      projectionInitialSyncRef.current = false;
+      channel.postMessage({ type: 'focus', id: cur?.id || null, manual });
+    }
+    return () => {
+      channel.close();
+      if (onStorage) window.removeEventListener('storage', onStorage);
+    };
+  }, [id, projected, cur?.id]);
 
   // Sync remarks and auto-show VoteGrid on 3rd Reading when active item changes
   useEffect(() => {
@@ -67,12 +141,32 @@ export default function LiveSession() {
     setVotes(cur?.section === 'third_reading');
   }, [cur?.id]);
 
+  useEffect(() => {
+    if (!cur || !projected || !isFs) return;
+    const ceremonyItem = ceremonies.find((item) => item.id.replaceAll('-', '_') === cur.section);
+    if (!ceremonyItem || lastAutoCeremonyRef.current === cur.id) return;
+    lastAutoCeremonyRef.current = cur.id;
+    playCeremony(ceremonyItem);
+  }, [cur?.id, cur?.section, projected, isFs]);
+
+  useEffect(() => {
+    if (!projected || !cur) return;
+    const isCeremonyItem = ceremonies.some((item) => item.id.replaceAll('-', '_') === cur.section);
+    if (!isCeremonyItem) setCeremony(null);
+  }, [cur?.id, cur?.section, projected]);
+
   // Keep fullscreen state in sync when user presses Esc or toggles projector fullscreen
   useEffect(() => {
     const onFsChange = () => setIsFs(document.fullscreenElement === stageRef.current);
     document.addEventListener('fullscreenchange', onFsChange);
+    onFsChange();
+    if (projected && stageRef.current?.requestFullscreen) {
+      stageRef.current.requestFullscreen().catch(() => {
+        // The projection window remains usable in windowed mode; ceremony videos stay disabled until fullscreen.
+      });
+    }
     return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, []);
+  }, [projected]);
 
   const toggleFullscreen = async () => {
     setFsNote('');
@@ -89,13 +183,66 @@ export default function LiveSession() {
     }
   };
 
+  const openProjectorWindow = async () => {
+    setFsNote('');
+    window.localStorage.removeItem(`lt-live-exit-${id}`);
+    const width = window.screen?.availWidth || 1280;
+    const height = window.screen?.availHeight || 720;
+    const popup = window.open(
+      `${window.location.pathname}?projection=1`,
+      'lt-live-projector',
+      `popup=yes,width=${width},height=${height},left=${window.screenX || 0},top=${window.screenY || 0}`,
+    );
+    if (!popup) {
+      setFsNote('The projector window was blocked. Allow pop-ups for this app, then try again.');
+      return;
+    }
+    popup.focus();
+
+    try {
+      if (navigator.getScreenDetails) {
+        const screens = await navigator.getScreenDetails();
+        const external = screens.screens.find((screen) => !screen.isPrimary);
+        if (external) {
+          popup.moveTo(external.left, external.top);
+          popup.resizeTo(external.width, external.height);
+        }
+      }
+    } catch {
+      // Window placement is optional and the popup still opens on the current display.
+    }
+  };
+
+  const playCeremony = async (item) => {
+    setCeremony(item);
+    setCeremonyPathIndex(0);
+    if (document.fullscreenElement !== stageRef.current && stageRef.current?.requestFullscreen) {
+      try {
+        await stageRef.current.requestFullscreen();
+      } catch {
+        // The fixed full-screen ceremony view still fills the available stage.
+      }
+    }
+  };
+
+  const closeCeremony = () => {
+    setCeremony(null);
+    setCeremonyPathIndex(0);
+  };
+
   if ([s, att, agenda, members].some((q) => q.isLoading) || (mids.length > 0 && measures.isLoading)) {
     return <div className="live-stage"><Loading /></div>;
   }
 
   const attOf = new Map(rows.map((a) => [rid(a.member), a.status]));
-  // Under Philippine LGC (RA 7160 Sec. 446 & 53), Vice-Mayor, SB Members, and Ex-Officio (ABC & SK) count toward quorum; Secretary does not.
-  const votingMembers = all.filter((m) => m.position !== 'secretary');
+  // Under Philippine LGC, Vice-Mayor, SB Members, and Ex-Officio (LNB, IPMR & SK) count toward quorum; Secretary does not.
+  const votingMembers = all
+    .filter((m) => m.position !== 'secretary')
+    .sort((a, b) => (
+      memberSortOrder(a) - memberSortOrder(b)
+      || String(a.full_name || '').localeCompare(String(b.full_name || ''), undefined, { numeric: true })
+      || String(a.id || '').localeCompare(String(b.id || ''))
+    ));
   const need = Math.floor(votingMembers.length / 2) + 1;
   const present = votingMembers.filter((m) => ['present', 'late'].includes(attOf.get(m.id))).length;
   const quorum = votingMembers.length > 0 && present >= need;
@@ -107,15 +254,36 @@ export default function LiveSession() {
 
   const mark = (member, status) => act.mutate(async () => {
     const r = rows.find((a) => rid(a.member) === member);
-    return r ? api.update('lt_attendance', r.id, { status }) : api.create('lt_attendance', { session: id, member, status });
+    const saved = r
+      ? await api.update('lt_attendance', r.id, { status })
+      : await api.create('lt_attendance', { session: id, member, status });
+    const payload = { type: 'attendance', member, status };
+    window.localStorage.setItem(`lt-live-attendance-${id}`, JSON.stringify({ ...payload, updatedAt: Date.now() }));
+    if ('BroadcastChannel' in window) {
+      const channel = new BroadcastChannel(`live-session-${id}`);
+      channel.postMessage(payload);
+      channel.close();
+    }
+    return saved;
   });
 
   const markAllPresent = () => act.mutate(async () => {
     await Promise.all(
       votingMembers
-        .filter((x) => !attOf.has(x.id))
-        .map((x) => api.create('lt_attendance', { session: id, member: x.id, status: 'present' }))
+        .map(async (x) => {
+          const r = rows.find((a) => rid(a.member) === x.id);
+          return r
+            ? api.update('lt_attendance', r.id, { status: 'present' })
+            : api.create('lt_attendance', { session: id, member: x.id, status: 'present' });
+        })
     );
+    const payload = { type: 'attendance', allPresent: true };
+    window.localStorage.setItem(`lt-live-attendance-${id}`, JSON.stringify({ ...payload, updatedAt: Date.now() }));
+    if ('BroadcastChannel' in window) {
+      const channel = new BroadcastChannel(`live-session-${id}`);
+      channel.postMessage(payload);
+      channel.close();
+    }
     setNote('Marked remaining members as present.');
   });
 
@@ -169,6 +337,12 @@ export default function LiveSession() {
 
       let curM = meas;
       let transitioned = false;
+
+      if (curM.status === 'deferred' && !['deferred', 'withdrawn'].includes(result)) {
+        const restoredStatus = curM.deferred_from_status || 'calendared';
+        [curM, transitioned] = await advanceStep(curM, restoredStatus, rem || `Motion to reconsider approved in Session ${ses.session_no}`);
+        if (transitioned) msg = `${curM.reference_no} reconsidered and restored to ${nice(restoredStatus)}.`;
+      }
 
       if (['deferred', 'withdrawn'].includes(result)) {
         [curM, transitioned] = await advanceStep(curM, result, rem || `Marked ${nice(result)} in Session ${ses.session_no}`);
@@ -270,13 +444,13 @@ export default function LiveSession() {
     <>
       <div className="row between" style={{ marginTop: 0 }}>
         <span className="muted small">{present} of {votingMembers.length} voting members present ({need} needed for quorum)</span>
-        {present < votingMembers.length && (
+        {!projected && present < votingMembers.length && (
           <button type="button" className="btn ghost sm" disabled={act.isPending} onClick={markAllPresent}>
             <Users size={14} /> Mark remaining present
           </button>
         )}
       </div>
-      <ul className="list">
+      <ul className="list attendance-list">
         {votingMembers.map((x) => {
           const c = attOf.get(x.id);
           return (
@@ -288,20 +462,31 @@ export default function LiveSession() {
                   <small className="muted">· {POSITION_LABEL[x.position] || nice(x.position)}</small>
                 </span>
               </span>
-              <span className="seg" role="group" aria-label={`Attendance for ${x.full_name}`}>
-                {ATT.map((a) => (
-                  <button
-                    key={a}
-                    type="button"
-                    className={a === 'present' || a === 'late' ? 'yea' : 'absent'}
-                    aria-pressed={c === a}
-                    disabled={act.isPending}
-                    onClick={() => mark(x.id, a)}
-                  >
-                    {a}
-                  </button>
-                ))}
-              </span>
+              {projected ? (
+                <span
+                  className={`attendance-badge ${c || 'absent'}`}
+                  role="status"
+                  aria-label={`Attendance for ${x.full_name}: ${c || 'unmarked'}`}
+                  style={{ marginRight: "auto", minWidth: 80, textAlign: 'center' }}
+                >
+                  {c || 'unmarked'}
+                </span>
+              ) : (
+                <span className="seg" role="group" aria-label={`Attendance for ${x.full_name}`}>
+                  {ATT.map((a) => (
+                    <button
+                      key={a}
+                      type="button"
+                      className={a === 'present' || a === 'late' ? 'yea' : 'absent'}
+                      aria-pressed={c === a}
+                      disabled={act.isPending}
+                      onClick={() => mark(x.id, a)}
+                    >
+                      {a}
+                    </button>
+                  ))}
+                </span>
+              )}
             </li>
           );
         })}
@@ -310,10 +495,43 @@ export default function LiveSession() {
   );
 
   return (
-    <div ref={stageRef} className={`live-stage${projector ? ' projector' : ''}`}>
-      <header className="live-bar">
+    <div ref={stageRef} className={`live-stage${projector ? ' projector' : ''}${projected ? ' projection-window' : ''}`}>
+      {ceremony && (
+        <div className="ceremony-overlay" role="dialog" aria-label={ceremony.label}>
+          <video
+            key={`${ceremony.id}-${ceremonyPathIndex}`}
+            className="ceremony-video"
+            src={ceremony.paths[ceremonyPathIndex]}
+            autoPlay
+            playsInline
+            controls
+            onEnded={closeCeremony}
+            onError={() => {
+              if (ceremonyPathIndex < ceremony.paths.length - 1) {
+                setCeremonyPathIndex((index) => index + 1);
+              }
+            }}
+          />
+          <button type="button" className="ceremony-close" onClick={closeCeremony} aria-label={`Close ${ceremony.label}`}>
+            <Minimize2 size={18} /> Close
+          </button>
+        </div>
+      )}
+      {projected && (
+        <header className="projection-header" aria-label="Session header">
+          <div className="projection-header-inner">
+            <img className="projection-logo projection-logo-municipal" src="/logos/municipal-logo.png" alt="Municipal seal" style={{scale: "1.1"}} />
+            <img className="projection-logo projection-logo-sb" src="/logos/sb-logo.png" alt="Sangguniang Bayan seal" style={{scale: "1.5"}} />
+          </div>
+        </header>
+      )}
+      {!projected && <header className="live-bar">
         <div className="live-bar-title">
-          <div className="live-bar-mark"><Gavel size={20} /></div>
+          <div className="live-bar-logos" aria-label="Municipal government logos">
+            <img style={{ scale: '1.1'}} src="/logos/municipal-logo.png" alt="Municipal seal" />
+            <img style={{scale: '1.5'}} src="/logos/sb-logo.png" alt="Sangguniang Bayan seal" />
+            <img src="/logos/vmo-logo.png" alt="Vice Mayor's Office seal" />
+          </div>
           <div>
             <h1>
               <span className="live-badge">{nice(ses.status)}</span>
@@ -343,29 +561,35 @@ export default function LiveSession() {
               Reopen session
             </button>
           )}
-          <button
-            type="button"
-            className="btn light sm"
-            aria-pressed={projector}
-            title="Toggle larger text for projector display"
-            onClick={() => setProjector((p) => !p)}
-          >
-            <Monitor size={14} /> {projector ? 'Projector text: Large' : 'Projector text: Standard'}
+          <button type="button" className="btn light sm" onClick={openProjectorWindow}>
+            <Monitor size={14} /> Open projector window
           </button>
           <button type="button" className="btn light sm" onClick={toggleFullscreen}>
             {isFs ? <><Minimize2 size={14} /> Exit full screen</> : <><Maximize2 size={14} /> Full screen</>}
           </button>
-          <Link className="btn light sm" to={`/sessions/${id}/notice`}><FileText size={14} /> Notice</Link>
-          <Link className="btn light sm" to={`/sessions/${id}`}><ArrowLeft size={14} /> Exit live</Link>
+          <Link
+            className="btn light sm"
+            to={`/sessions/${id}`}
+            onClick={() => {
+              window.localStorage.setItem(`lt-live-exit-${id}`, '1');
+              if ('BroadcastChannel' in window) {
+                const channel = new BroadcastChannel(`live-session-${id}`);
+                channel.postMessage({ type: 'exit' });
+                channel.close();
+              }
+            }}
+          >
+            <ArrowLeft size={14} /> Exit live
+          </Link>
         </div>
-      </header>
+      </header>}
 
       <ErrorMsg error={act.error} />
       {fsNote && <p role="status" className="workflow-note"><span>{fsNote}</span></p>}
       {note && <p role="status" className="workflow-note ok"><Check size={16} /><span>{note}</span></p>}
 
       {showAtt && (
-        <Card title="Roll Call & Attendance" subtitle="Tap each member's status. Ex-officio ABC & SK members count toward quorum.">
+        <Card className={projected ? 'projection-attendance' : ''} title="Roll Call & Attendance" subtitle="Tap each member's status. Ex-officio LNB, IPMR & SK members count toward quorum.">
           {renderAttendanceList()}
         </Card>
       )}
@@ -408,9 +632,17 @@ export default function LiveSession() {
         </Card>
 
         <div>
-          {cur ? (
+          {projectedIdentity ? (
+            <Card className="projection-session-identity">
+              <div className="projection-session-title">
+                <h2>{ordinal(ses.session_no)} {nice(ses.type).replace(/^./, (c) => c.toUpperCase())} Session</h2>
+                <p>{longDate(ses.date)}</p>
+                {ses.venue && <small>{ses.venue}</small>}
+              </div>
+            </Card>
+          ) : cur ? (
             <Card
-              title={`${tag(sec)} ${sec.label}`}
+              // title={`${tag(sec)} ${sec.label}`}
               subtitle={`Item ${idx + 1} of ${items.length}${cur.result !== 'pending' ? ` · Recorded: ${nice(cur.result)}` : ''}`}
               actions={cur.result !== 'pending' && <span className="badge" style={{ '--c': '#2f855a' }}>{nice(cur.result)}</span>}
             >
@@ -431,7 +663,7 @@ export default function LiveSession() {
               )}
 
               {sec.kind === 'rollcall' && (
-                <div style={{ margin: '12px 0' }}>
+                <div className={projected ? 'projection-attendance' : ''} style={{ margin: '12px 0' }}>
                   <p className={`workflow-note ${quorum ? 'ok' : ''}`}>
                     <Check size={16} />
                     <span>
@@ -489,6 +721,21 @@ export default function LiveSession() {
           )}
         </div>
       </div>
+
+      {projected && (
+        <footer className="projection-footer" aria-label="Session footer">
+          <div className="projection-footer-wave" aria-hidden="true" />
+          <img style={{textAlign: "right"}} className="projection-footer-logo" src="/logos/vmo-logo.png" alt="Vice Mayor's Office seal" />
+          {/* <div className="projection-footer-content">
+            <strong>OFFICE OF THE VICE MAYOR</strong>
+            <span>Santa Cruz, Davao del Sur</span>
+          </div>
+          <div className="projection-footer-meta">
+            <span>{clock(ses.start_time) || 'Time TBA'}</span>
+            <span>Session {ses.session_no} · {nice(ses.status)}</span>
+          </div> */}
+        </footer>
+      )}
 
       <Dialog
         open={!!refer}

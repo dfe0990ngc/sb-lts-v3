@@ -10,6 +10,7 @@ import Pagination from '../components/Pagination';
 
 const empty = { first_name: '', last_name: '', email: '', password: '', role: '', profile: true };
 const TONE = { administrator: '', secretariat: 'blue', presiding_officer: '', member: 'slate', committee_chair: 'slate', auditor: 'blue', visitor: 'slate' };
+const roleName = (r) => normRole(r?.name);
 
 export default function Users() {
   const { user: me } = useAuth();
@@ -23,6 +24,17 @@ export default function Users() {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
+  const assignableRoles = useMemo(
+    () => roles.filter((r) => roleName(r) !== 'committee_chair'),
+    [roles]
+  );
+  const editRoles = useMemo(() => {
+    if (!ed) return assignableRoles;
+    const current = roles.find((r) => r.id === ed.role);
+    return current && roleName(current) === 'committee_chair'
+      ? [current, ...assignableRoles]
+      : assignableRoles;
+  }, [ed, roles, assignableRoles]);
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const rk = normRole(roles.find((r) => r.id === f.role)?.name);
@@ -39,6 +51,7 @@ export default function Users() {
           await api.create('lt_members', {
             user: res.data.id,
             full_name: `${f.first_name} ${f.last_name}`,
+            sort_order: 999,
             email: f.email,
             position: rk === 'presiding_officer' ? 'vice_mayor' : 'member',
             status: 'active',
@@ -95,7 +108,7 @@ export default function Users() {
             Role *
             <select required value={f.role} onChange={set('role')}>
               <option value="">Select…</option>
-              {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              {assignableRoles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
           </label>
           <label>
@@ -125,7 +138,7 @@ export default function Users() {
             <label>
               Role *
               <select required value={ed.role} onChange={(e) => setEd({ ...ed, role: e.target.value })}>
-                {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                {editRoles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
               </select>
             </label>
             <label>

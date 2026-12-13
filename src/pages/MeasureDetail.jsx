@@ -9,7 +9,7 @@ import { Card, Dialog, ErrorMsg, Loading, MemberAvatar, StatusBadge, fmt } from 
 import CrudPage from './CrudPage';
 import VotesPanel from '../components/VotesPanel';
 import { DOC, PARTS } from '../lib/resources';
-import { HINT, MOVEMENT_TARGET, PATH, STATUS, blockers, canAdvance, isFinal, isMember, isStaff, needsRemarks, nextSteps } from '../lib/workflow';
+import { MOVEMENT_TARGET, PATH, STATUS, blockers, canAdvance, hintForMeasure, isFinal, isMember, isStaff, needsRemarks, nextSteps } from '../lib/workflow';
 
 const fmtAt = (d) => (d ? new Date(d).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const rid = (x) => x?.id ?? x;
@@ -115,7 +115,7 @@ export default function MeasureDetail() {
   const fwdBlock = forward ? blockers(m, docs, forward, checks) : [];
   const canFwd = !!forward && allowed.includes(forward);
   const others = allowed.filter((s) => s !== forward);
-  const info = HINT[m.status];
+  const info = hintForMeasure(m);
   const path = PATH[m.type] || PATH.resolution;
   const idx = path.indexOf(m.status);
   const pct = isFinal(m.status) ? 100 : Math.max(6, (Math.max(idx, 0) / (path.length - 1)) * 100);
@@ -126,6 +126,8 @@ export default function MeasureDetail() {
     const openRef = (checks.referrals || []).find((r) => !r.report_document && ['open', 'overdue'].includes(r.status)) || (checks.referrals || [])[0];
     const labels = {
       committee_report: `Committee Report — ${m.reference_no}`,
+      signed_ordinance: `Signed Ordinance — ${m.reference_no}`,
+      signed_resolution: `Signed Resolution — ${m.reference_no}`,
       signed_copy: `Signed Copy — ${m.reference_no}`,
       draft: `Draft — ${m.reference_no}`,
     };
@@ -149,8 +151,8 @@ export default function MeasureDetail() {
     }
     if (msg.includes('signed copy') && canAttachDoc) {
       return (
-        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => openQuickAttach('signed_copy')}>
-          <FileUp size={14} /> Upload signed copy PDF
+        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => openQuickAttach(m.type === 'resolution' ? 'signed_resolution' : 'signed_ordinance')}>
+          <FileUp size={14} /> Upload signed {m.type === 'resolution' ? 'resolution' : 'ordinance'} PDF
         </button>
       );
     }
@@ -186,6 +188,7 @@ export default function MeasureDetail() {
     e.preventDefault();
     update.mutate({
       ...edit,
+      reference_no: edit.reference_no.trim(),
       target_date: edit.target_date || null,
       date_sp_transmitted: edit.date_sp_transmitted || null,
       date_sp_reviewed: edit.date_sp_reviewed || null,
@@ -251,13 +254,14 @@ export default function MeasureDetail() {
               sp_resolution_no: m.sp_resolution_no || '',
               sp_action: m.sp_action || '',
               date_sp_reviewed: m.date_sp_reviewed || new Date().toISOString().slice(0, 10),
-              next_status: m.status === 'sp_review' ? 'published' : '',
+              next_status: '',
             })}>
               <Landmark size={15} /> Record SP action
             </button>
           )}
           {canEdit && (
             <button className="btn ghost" onClick={() => setEdit({
+              reference_no: m.reference_no || '',
               title: m.title,
               summary: m.summary || '',
               priority: m.priority || 'normal',
@@ -301,7 +305,7 @@ export default function MeasureDetail() {
                 <div><span>Priority</span><strong>{m.priority || 'normal'}</strong></div>
                 <div><span>Filed</span><strong>{fmt(m.date_filed)}</strong></div>
                 <div><span>Target date</span><strong>{fmt(m.target_date)}</strong></div>
-                {m.date_approved && <div><span>Approved</span><strong>{fmt(m.date_approved)}</strong></div>}
+                {m.date_approved && <div><span>{m.type === 'resolution' ? 'Adopted' : 'Approved'}</span><strong>{fmt(m.date_approved)}</strong></div>}
                 {m.date_signed && <div><span>Mayor signed</span><strong>{fmt(m.date_signed)}</strong></div>}
                 {m.date_posted && <div><span>Published</span><strong>{fmt(m.date_posted)}</strong></div>}
                 {m.date_effective && <div><span>Effective</span><strong>{fmt(m.date_effective)}</strong></div>}
@@ -309,11 +313,13 @@ export default function MeasureDetail() {
             </Card>
 
             {hasSp && (
-              <Card title="Sangguniang Panlalawigan (SP) Review" subtitle="Mandatory 30-day review under Sec. 56 of RA 7160">
+              <Card title="Sangguniang Panlalawigan (SP) Review" subtitle={m.type === 'resolution' ? 'Optional external review for this resolution' : 'Mandatory 30-day review under Sec. 56 of RA 7160'}>
                 {spOverdue && (
                   <p className="workflow-note ok">
                     <Check size={16} />
-                    <span>30-day SP review period has elapsed ({fmt(m.sp_review_due)}). Under RA 7160 Sec. 56, if no action was taken, the measure is deemed valid and may proceed to posting/publication.</span>
+                    <span>{m.type === 'resolution'
+                      ? `30-day optional SP review period has elapsed (${fmt(m.sp_review_due)}). Record the SP action or archive this resolution if no external action is required.`
+                      : `30-day SP review period has elapsed (${fmt(m.sp_review_due)}). Under RA 7160 Sec. 56, if no action was taken, the measure is deemed valid and may proceed to posting/publication.`}</span>
                   </p>
                 )}
                 <div className="fields">
@@ -350,6 +356,12 @@ export default function MeasureDetail() {
               <span className="kicker">Next expected step</span>
               <h3>{isFinal(m.status) ? 'Workflow complete' : info?.next}</h3>
               {!isFinal(m.status) && <p className="muted small">Handled by {info?.who}</p>}
+              {m.status === 'deferred' && (
+                <p className="workflow-note">
+                  <CircleAlert size={16} />
+                  <span>This is not a new filing. Reconsideration must be moved and approved under the Sangguniang Bayan rules, normally within the applicable session/time limits, and recorded in the minutes and agenda.</span>
+                </p>
+              )}
               {canFwd && (
                 <>
                   {fwdBlock[0] && (
@@ -394,7 +406,7 @@ export default function MeasureDetail() {
               defaults: {
                 confidentiality: 'public',
                 ...(m.status === 'in_committee' ? { doc_type: 'committee_report' } : {}),
-                ...(m.status === 'transmitted' ? { doc_type: 'signed_copy' } : {}),
+                ...(m.status === 'transmitted' ? { doc_type: m.type === 'resolution' ? 'signed_resolution' : 'signed_ordinance' } : {}),
               },
             }}
           />
@@ -414,7 +426,7 @@ export default function MeasureDetail() {
       <Dialog
         open={!!attachDlg}
         onClose={() => setAttachDlg(null)}
-        title={attachDlg?.doc_type === 'committee_report' ? 'Attach Committee Report PDF' : attachDlg?.doc_type === 'signed_copy' ? 'Upload Signed Copy PDF' : 'Attach Measure PDF'}
+        title={attachDlg?.doc_type === 'committee_report' ? 'Attach Committee Report PDF' : ['signed_copy', 'signed_ordinance', 'signed_resolution'].includes(attachDlg?.doc_type) ? 'Upload Signed Copy PDF' : 'Attach Measure PDF'}
         subtitle={`${m.reference_no} — ${m.title}`}
       >
         {attachDlg && (
@@ -428,7 +440,8 @@ export default function MeasureDetail() {
               <select value={attachDlg.doc_type} onChange={(e) => setAttachDlg({ ...attachDlg, doc_type: e.target.value })}>
                 <option value="committee_report">Committee report</option>
                 <option value="draft">Draft</option>
-                <option value="signed_copy">Signed copy</option>
+                <option value={m.type === 'resolution' ? 'signed_resolution' : 'signed_ordinance'}>{m.type === 'resolution' ? 'Signed resolution' : 'Signed ordinance'}</option>
+                <option value="signed_copy">Signed copy (legacy)</option>
                 <option value="sp_review_action">SP review action</option>
                 <option value="other">Other</option>
               </select>
@@ -539,8 +552,9 @@ export default function MeasureDetail() {
                 Update measure stage
                 <select value={spDlg.next_status} onChange={(e) => setSpDlg({ ...spDlg, next_status: e.target.value })}>
                   <option value="">Keep in SP Review (save notes only)</option>
-                  <option value="published">Valid — Move to Posted/Published</option>
-                  <option value="effective">Valid — Move directly to Effective</option>
+                  {m.type === 'ordinance' && <option value="published">Valid — Move to Posted/Published</option>}
+                  {m.type === 'ordinance' && <option value="effective">Valid — Move directly to Effective</option>}
+                  {m.type === 'resolution' && <option value="archived">Review complete — Archive resolution</option>}
                   <option value="returned">Returned by SP for revision</option>
                   <option value="disapproved">Invalidated / Disapproved by SP</option>
                 </select>
@@ -558,6 +572,10 @@ export default function MeasureDetail() {
       <Dialog open={!!edit} onClose={() => setEdit(null)} title="Edit measure" subtitle={m.reference_no}>
         {edit && (
           <form className="form-grid" onSubmit={saveEdit}>
+            <label className="span2">
+              {m.type === 'resolution' ? 'Resolution number' : 'Ordinance number'}
+              <input required value={edit.reference_no} placeholder={m.type === 'resolution' ? 'RES. No. 2026-01' : 'ORD. NO. 2026-01'} onChange={(e) => setEdit({ ...edit, reference_no: e.target.value })} />
+            </label>
             <label className="span2">Title *<input required value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></label>
             <label className="span2">Summary<textarea rows={3} value={edit.summary} onChange={(e) => setEdit({ ...edit, summary: e.target.value })} /></label>
             <label>Priority<select value={edit.priority} onChange={(e) => setEdit({ ...edit, priority: e.target.value })}>{['normal', 'high', 'urgent'].map((p) => <option key={p}>{p}</option>)}</select></label>

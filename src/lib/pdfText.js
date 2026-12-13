@@ -1,5 +1,5 @@
 // Client-side text extraction for search. Scanned PDFs return null (run OCR, e.g. your Paperless pipeline, and fill extracted_text).
-export async function pdfText(file, maxPages = 300) {
+export async function pdfText(file, maxPages = 1) {
   try {
     const pdfjs = await import('pdfjs-dist');
     pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;

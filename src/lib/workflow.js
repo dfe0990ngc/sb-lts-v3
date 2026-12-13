@@ -30,13 +30,13 @@ const ORD = [
   'approved', 'transmitted', 'signed', 'sp_review', 'published',
   'effective', 'archived',
 ];
-const RES = ['draft', 'filed', 'under_review', 'calendared', 'adopted', 'transmitted', 'archived'];
+const RES = ['draft', 'filed', 'under_review', 'calendared', 'adopted', 'transmitted', 'sp_review', 'archived'];
 export const PATH = { ordinance: ORD, resolution: RES, proposal: RES };
 
 const EXTRA = {
   under_review: ['returned'],
   third_reading: ['disapproved'],
-  adopted: ['sp_review'],
+  adopted: [],
   transmitted: ['vetoed', 'sp_review'],
   sp_review: ['published', 'effective', 'archived', 'returned', 'disapproved'],
   returned: ['filed'],
@@ -46,8 +46,8 @@ export const PIPELINE_PHASES = [
   { key: 'intake', label: 'Intake & Review', statuses: ['draft', 'filed', 'under_review', 'returned'], color: '#b7791f' },
   { key: 'committee', label: '1st Reading & Committee', statuses: ['calendared', 'first_reading', 'in_committee', 'committee_report'], color: '#6b46c1' },
   { key: 'readings', label: '2nd & 3rd Reading', statuses: ['second_reading', 'third_reading'], color: '#2b6cb0' },
-  { key: 'executive', label: 'Mayor & SP Review', statuses: ['approved', 'adopted', 'transmitted', 'signed', 'sp_review'], color: '#0e7c86' },
-  { key: 'enacted', label: 'Enacted & Archived', statuses: ['published', 'effective', 'archived'], color: '#2f855a' },
+  { key: 'executive', label: 'Mayor & SP Review', statuses: ['approved', 'transmitted', 'signed', 'sp_review'], color: '#0e7c86' },
+  { key: 'enacted', label: 'Adopted, Enacted & Archived', statuses: ['adopted', 'published', 'effective', 'archived'], color: '#2f855a' },
 ];
 
 export const MOVEMENT_UNITS = [
@@ -69,18 +69,34 @@ export const MOVEMENT_TARGET = {
   archived: 'Records & Archives Unit',
 };
 
-const FINAL = new Set(['archived', 'withdrawn', 'disapproved', 'vetoed', 'deferred']);
+const FINAL = new Set(['archived', 'withdrawn', 'disapproved', 'vetoed']);
 const REMARKS = new Set(['returned', 'deferred', 'withdrawn', 'disapproved', 'vetoed']);
 export const needsRemarks = (to) => REMARKS.has(to);
 export const isFinal = (s) => FINAL.has(s);
 export const isStaff = (role) => role === 'administrator' || role === 'secretariat';
 
 export function nextSteps(m) {
+  if (m.status === 'deferred') {
+    const restore = m.deferred_from_status;
+    return restore && (PATH[m.type] || RES).includes(restore) ? [restore] : ['calendared'];
+  }
   if (FINAL.has(m.status)) return [];
   const p = PATH[m.type] || RES;
   const i = p.indexOf(m.status);
-  const next = i >= 0 && i < p.length - 1 ? [p[i + 1]] : [];
-  next.push(...(EXTRA[m.status] || []));
+  let next = i >= 0 && i < p.length - 1 ? [p[i + 1]] : [];
+  if (m.type === 'resolution') {
+    if (m.status === 'adopted') {
+      next = ['archived', 'transmitted', 'sp_review'];
+    } else if (m.status === 'transmitted') {
+      next = ['archived', 'sp_review'];
+    } else if (m.status === 'sp_review') {
+      next = ['archived', 'returned', 'disapproved'];
+    } else if (m.status === 'returned') {
+      next = ['filed'];
+    }
+  } else {
+    next.push(...(EXTRA[m.status] || []));
+  }
   if (m.type !== 'ordinance') {
     if (m.status === 'calendared') next.push('first_reading');
     if (m.status === 'first_reading') next.push('in_committee', 'adopted');
@@ -94,6 +110,7 @@ export function nextSteps(m) {
 export function canAdvance(role, userId, m, to) {
   if (isStaff(role)) return true;
   if (role === 'committee_chair' && to === 'committee_report') return true;
+  if (role === 'presiding_officer' && m.status === 'deferred') return true;
   if (role === 'presiding_officer') return ['approved', 'adopted', 'disapproved', 'signed'].includes(to);
   if (isMember(role) && m.author?.user === userId) {
     return (['draft', 'returned'].includes(m.status) && to === 'filed') ||
@@ -110,7 +127,12 @@ export function blockers(m, docs, to, c = {}) {
   if (to === 'calendared' && !docs.length) out.push('Attach the required documents first.');
   const hasCommitteeReport = docs.some((d) => d.doc_type === 'committee_report') || (c.referrals || []).some((r) => !!r.report_document);
   if (to === 'committee_report' && !hasCommitteeReport) out.push('Attach the committee report document.');
-  if (to === 'signed' && !docs.some((d) => d.doc_type === 'signed_copy')) out.push('Upload the signed copy.');
+  if (to === 'signed') {
+    const signedTypes = m?.type === 'resolution'
+      ? ['signed_resolution', 'signed_copy']
+      : ['signed_ordinance', 'signed_copy'];
+    if (!docs.some((d) => signedTypes.includes(d.doc_type))) out.push('Upload the signed copy.');
+  }
   return out;
 }
 
@@ -144,11 +166,21 @@ export const HINT = {
   second_reading: { next: 'Take it on third reading at a following session.', who: 'the Secretariat, during the session' },
   third_reading: { next: 'Members vote. Record the votes, then mark it Approved or Disapproved.', who: 'the Secretariat and Presiding Officer' },
   approved: { next: 'Transmit the approved measure to the Mayor.', who: 'the Secretariat' },
-  adopted: { next: 'Transmit the adopted resolution to the Mayor or Sangguniang Panlalawigan.', who: 'the Secretariat' },
+  adopted: { next: 'Archive the adopted resolution if no external transmittal is required. Transmission to the Mayor or Sangguniang Panlalawigan is optional.', who: 'the Secretariat' },
   transmitted: { next: 'Waiting for the Mayor to sign or veto. Upload the signed copy.', who: 'the Mayor, then the Secretariat' },
   signed: { next: 'Forward the signed ordinance to the Sangguniang Panlalawigan (SP) for review within 3 days (RA 7160 Sec. 56).', who: 'the Secretariat' },
   sp_review: { next: 'Under 30-day Sangguniang Panlalawigan review. Record SP validation or proceed to posting/publication.', who: 'the Sangguniang Panlalawigan & Secretariat' },
   published: { next: 'Post and publish it, then record the effectivity date.', who: 'the Secretariat' },
   effective: { next: 'Archive it once everything is complete.', who: 'the Secretariat' },
-  deferred: { next: 'Deferred. No further steps unless it is re-filed.', who: 'the Secretariat' },
+  deferred: { next: 'Deferred pending reconsideration. Restore the measure to the stage where it was deferred and act on the motion under the Council rules.', who: 'the Presiding Officer and Secretariat' },
 };
+
+export function hintForMeasure(m) {
+  if (m.type === 'resolution') {
+    if (m.status === 'adopted') return { next: 'Keep the resolution in the SB record as adopted and archived, or choose an optional external transmittal to the Mayor or SP.', who: 'the Secretariat' };
+    if (m.status === 'transmitted') return { next: 'Optional external transmittal is in progress. Archive it after custody is complete or record optional SP review.', who: 'the Secretariat' };
+    if (m.status === 'sp_review') return { next: 'Optional SP review is in progress. Record the SP action, or archive the resolution if no further action is required.', who: 'the Sangguniang Panlalawigan & Secretariat' };
+  }
+  if (m.status === 'transmitted') return { next: 'Waiting for the Mayor to sign or veto. Upload the signed copy.', who: 'the Mayor, then the Secretariat' };
+  return HINT[m.status];
+}

@@ -21,7 +21,7 @@ export async function enrichMembers(rows) {
   const m = ids(rows);
   const [meas, cm, att, mt, terms] = await Promise.all([
     api.items('lt_measures', { filter: { author: { _in: m } }, fields: 'id,author,status', limit: -1 }), api.items('lt_committee_members', { filter: { member: { _in: m } }, fields: 'member,role', limit: -1 }),
-    api.items('lt_attendance', { filter: { member: { _in: m } }, fields: 'member,status', limit: -1 }), api.items('lt_member_terms', { filter: { member: { _in: m } }, fields: 'member,term,position', limit: -1 }),
+    api.items('lt_attendance', { filter: { member: { _in: m } }, fields: 'member,status', limit: -1, sort: 'member.sort_order' }), api.items('lt_member_terms', { filter: { member: { _in: m } }, fields: 'member,term,position', limit: -1 }),
     api.items('lt_terms', { filter: { is_current: { _eq: true } }, limit: 1 }),
   ]);
   const cur = terms.data[0]; const out = {};

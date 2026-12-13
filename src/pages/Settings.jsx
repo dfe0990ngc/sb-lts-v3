@@ -15,7 +15,7 @@ export default function Settings() {
       <PageHeading eyebrow={['Administration', 'Settings']} title="System configuration" desc="Organization details and defaults used across the system." />
       <Card><form onSubmit={submit}>
         <div className="set-sec"><div><h3>Organization</h3><p>Shown on documents and the sign-in screen.</p></div><div className="form"><label>LGU name<input required value={v.lgu_name ?? ''} onChange={set('lgu_name')} /></label><label>Province<input value={v.province ?? ''} onChange={set('province')} /></label></div></div>
-        <div className="set-sec"><div><h3>Numbering</h3><p>Format for reference numbers, e.g. ORD-2026-0012.</p></div><div className="form"><label>Reference format<input value={v.ref_format ?? ''} onChange={set('ref_format')} /></label></div></div>
+        <div className="set-sec"><div><h3>Numbering</h3><p>Format for reference numbers, e.g. ORD. NO. 2026-01 or RES. No. 2026-01. Manual numbers can be entered on each proposal.</p></div><div className="form"><label>Reference format<input value={v.ref_format ?? ''} onChange={set('ref_format')} /></label></div></div>
         <div className="set-sec"><div><h3>Reviews</h3><p>Days allowed to review a barangay submission.</p></div><div className="form"><label>Barangay review period (days)<input type="number" min="1" value={v.barangay_review_days ?? 30} onChange={set('barangay_review_days')} /></label></div></div>
         <ErrorMsg error={save.error} /><div className="row end">{save.isSuccess && !f && <span role="status" className="muted">Saved.</span>}<button className="btn" disabled={save.isPending || !f}>Save changes</button></div>
       </form></Card>
