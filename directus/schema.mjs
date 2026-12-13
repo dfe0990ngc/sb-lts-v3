@@ -530,9 +530,19 @@ async function ensureRolesAndPolicies() {
     { collection: 'lt_documents', action: 'create' },
     { collection: 'lt_documents', action: 'update' },
     { collection: 'lt_referrals', action: 'update' },
+    {
+      collection: 'lt_measures',
+      action: 'update',
+      permissions: {
+        _or: [
+          { status: { _eq: 'in_committee' } },
+          { status: { _eq: 'committee_report' } },
+          { author: { user: { _eq: '$CURRENT_USER' } }, status: { _in: ['draft', 'returned'] } },
+        ],
+      },
+    },
     { collection: 'lt_measures', action: 'read', permissions: { _or: [{ status: { _neq: 'draft' } }, { author: { user: { _eq: '$CURRENT_USER' } } }] } },
     { collection: 'lt_measures', action: 'create' },
-    { collection: 'lt_measures', action: 'update', permissions: { author: { user: { _eq: '$CURRENT_USER' } }, status: { _in: ['draft', 'returned'] } } },
     { collection: 'lt_measure_history', action: 'create' },
     { collection: 'lt_numbering', action: 'read' },
     { collection: 'lt_numbering', action: 'create' },
