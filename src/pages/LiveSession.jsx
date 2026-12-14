@@ -443,7 +443,7 @@ export default function LiveSession() {
   const renderAttendanceList = () => (
     <>
       <div className="row between" style={{ marginTop: 0 }}>
-        <span className="muted small">{present} of {votingMembers.length} voting members present ({need} needed for quorum)</span>
+        {/* <span className="muted small">{present} of {votingMembers.length} voting members present ({need} needed for quorum)</span> */}
         {!projected && present < votingMembers.length && (
           <button type="button" className="btn ghost sm" disabled={act.isPending} onClick={markAllPresent}>
             <Users size={14} /> Mark remaining present
@@ -664,14 +664,14 @@ export default function LiveSession() {
 
               {sec.kind === 'rollcall' && (
                 <div className={projected ? 'projection-attendance' : ''} style={{ margin: '12px 0' }}>
-                  <p className={`workflow-note ${quorum ? 'ok' : ''}`}>
+                  {/* <p className={`workflow-note ${quorum ? 'ok' : ''}`}>
                     <Check size={16} />
                     <span>
                       {quorum
                         ? `Quorum is established (${present} of ${votingMembers.length} voting members present; ${need} required).`
                         : `Quorum not yet met: ${present} of ${need} required voting members marked present.`}
                     </span>
-                  </p>
+                  </p> */}
                   {renderAttendanceList()}
                 </div>
               )}
