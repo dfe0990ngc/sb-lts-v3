@@ -657,7 +657,7 @@ export default function LiveSession() {
 
               {sec.key === 'councilors_creed' && (
                 <div className="live-creed">
-                  <h4>THE COUNCILOR'S CREED</h4>
+                  {/* <h4>THE COUNCILOR'S CREED</h4> */}
                   {CREED.map((c) => <p key={c}>{c}</p>)}
                 </div>
               )}
