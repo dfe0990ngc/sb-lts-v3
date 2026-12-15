@@ -477,7 +477,7 @@ export default function LiveSession() {
                     <button
                       key={a}
                       type="button"
-                      className={a === 'present' || a === 'late' ? 'yea' : 'absent'}
+                      className={a === 'present' ? 'yea' : a === 'late' ? 'abstain' : 'absent'}
                       aria-pressed={c === a}
                       disabled={act.isPending}
                       onClick={() => mark(x.id, a)}

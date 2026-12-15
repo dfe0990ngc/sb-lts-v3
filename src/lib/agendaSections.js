@@ -18,10 +18,10 @@ export const CREED = [
 
 export const POSITION_LABEL = {
   vice_mayor: 'Municipal Vice-Mayor',
-  member: 'Sangguniang Bayan Member',
-  ex_officio_lnb: 'Ex-Officio Member (LNB President)',
-  ex_officio_ipmr: 'Ex-Officio Member (IPMR)',
-  ex_officio_sk: 'Ex-Officio Member (SK Federation President)',
+  member: 'SB Member',
+  ex_officio_lnb: 'LNB President',
+  ex_officio_ipmr: 'IPMR',
+  ex_officio_sk: 'SKMF President',
   secretary: 'Secretary to the Sanggunian',
 };
 
