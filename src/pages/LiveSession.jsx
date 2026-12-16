@@ -7,7 +7,7 @@ import { useAuth } from '../auth/AuthContext';
 import { Card, Dialog, ErrorMsg, Loading, MemberAvatar, StatusBadge } from '../components/ui';
 import RelSelect from '../components/RelSelect';
 import VoteGrid from '../components/VoteGrid';
-import { ACTIONS, CREED, POSITION_LABEL, READING, itemText, ordinal, rid, secOf, sortItems, tag, clock, longDate } from '../lib/agendaSections';
+import { ACTIONS, CREED, POSITION_LABEL, READING, buildAgendaTree, flattenAgendaTree, itemText, ordinal, rid, secOf, tag, clock, longDate } from '../lib/agendaSections';
 import { nextSteps } from '../lib/workflow';
 
 const ATT = ['present', 'late', 'absent', 'excused'];
@@ -89,7 +89,7 @@ export default function LiveSession() {
 
   const ses = s.data?.data;
   const rows = att.data?.data || [];
-  const items = sortItems(agenda.data?.data || []);
+  const items = flattenAgendaTree(buildAgendaTree(agenda.data?.data || []));
   const ms = measures.data?.data || [];
   const all = members.data?.data || [];
 
