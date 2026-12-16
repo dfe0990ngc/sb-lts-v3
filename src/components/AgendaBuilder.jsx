@@ -247,15 +247,13 @@ export default function AgendaBuilder({ session }) {
       setMsg('Saving…');
     },
     mutationFn: async ({ updates }) => Promise.all(updates.map(({ id, order_no, parent_item }) => api.update('lt_agenda_items', id, { order_no, parent_item: parent_item || null }))),
-    onSuccess: () => { if (!persistError.current) setMsg('Order saved.'); },
     onError: (e) => { persistError.current = e.message; setMsg(`Could not save: ${e.message}`); },
     onSettled: async () => {
-      if (qc.isMutating({ mutationKey: orderMutationKey }) === 1 && persistError.current) {
-        const error = persistError.current;
-        persistError.current = '';
-        await qc.invalidateQueries({ queryKey: key, exact: true });
-        setMsg(`Could not save: ${error}`);
-      }
+      if (qc.isMutating({ mutationKey: orderMutationKey }) !== 1) return;
+      const error = persistError.current;
+      persistError.current = '';
+      await qc.invalidateQueries({ queryKey: key, exact: true });
+      setMsg(error ? `Could not save: ${error}` : 'Order saved.');
     },
   });
   const commit = (nextTree) => {

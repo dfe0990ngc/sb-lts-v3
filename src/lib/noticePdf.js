@@ -178,7 +178,7 @@ function drawWrappedText(doc, text, { x, y, maxWidth, lineHeight, font = 'helvet
     curY = ensureSpace(lineHeight, curY);
     doc.setFont(font, style);
     doc.setFontSize(fontSize);
-    doc.text(ln.text, x + ln.indent, curY);
+    doc.text(ln.text, x + ln.indent, curY, { align: 'left' });
     curY += lineHeight;
   }
   return curY;
