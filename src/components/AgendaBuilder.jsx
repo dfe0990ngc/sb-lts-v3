@@ -8,7 +8,7 @@ import { ArrowDown, ArrowUp, CornerUpLeft, FileText, GripVertical, Pencil, Plus,
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { STATUS, isStaff } from '../lib/workflow';
-import { SECTIONS, SUGGEST, buildAgendaTree, flattenAgendaTree, formatSubitems, itemText, letterOf, longDate, parseSubitems, rid, secOf, sortItems, subitemsOf } from '../lib/agendaSections';
+import { SECTIONS, SUGGEST, buildAgendaTree, flattenAgendaTree, itemText, letterOf, longDate, rid, secOf, sortItems } from '../lib/agendaSections';
 import { Card, Dialog, ErrorMsg, Loading, StatusBadge } from './ui';
 import RelSelect from './RelSelect';
 
@@ -51,7 +51,13 @@ function canNest(active, target) {
 
 function agendaCollisionDetection(args) {
   const nestCollisions = pointerWithin(args).filter((collision) => String(collision.id).startsWith('nest:'));
-  if (nestCollisions.length) return nestCollisions;
+  if (nestCollisions.length) {
+    const area = (collision) => {
+      const rect = args.droppableContainers.find((container) => String(container.id) === String(collision.id))?.rect.current;
+      return rect ? rect.width * rect.height : Infinity;
+    };
+    return [nestCollisions.reduce((best, collision) => (area(collision) < area(best) ? collision : best))];
+  }
   return closestCenter(args);
 }
 
@@ -67,7 +73,6 @@ const Row = memo(function Row({ item, n, index, level, siblings, m, measures, ca
         <div className="grow">
           {m ? <Link to={`/measures/${m.id}`}>{label}</Link> : label} {m && <StatusBadge code={m.status} />}{' '}
           {item.result !== 'pending' && <span className="badge" style={{ '--c': '#2f855a' }}>{item.result}</span>}
-          {subitemsOf(item).length > 0 && <span className="badge">Nested list</span>}
           {item.children?.length > 0 && <span className="badge">Parent · {item.children.length}</span>}
           {item.birthday_video && <span className="badge">Looped birthday video</span>}
         </div>
@@ -100,7 +105,6 @@ function ItemForm({ sec, item, used, onSave, onCancel, busy, error }) {
     source: item?.source || '',
     title: item?.title || '',
     measure: rid(item?.measure) || '',
-    subitems: formatSubitems(item?.subitems),
     birthday_video: rid(item?.birthday_video) || '',
   });
   const [formError, setFormError] = useState(null);
@@ -137,11 +141,7 @@ function ItemForm({ sec, item, used, onSave, onCancel, busy, error }) {
     <form className="form-grid" onSubmit={(e) => {
       e.preventDefault();
       setFormError(null);
-      try {
-        onSave({ ...v, subitems: JSON.stringify(parseSubitems(v.subitems)) });
-      } catch (err) {
-        setFormError(err);
-      }
+      onSave(v);
     }}>
       {sec.multi && (
         <label className="span2">
@@ -167,18 +167,6 @@ function ItemForm({ sec, item, used, onSave, onCancel, busy, error }) {
         {sec.multi && !v.measure && ' *'}
         <textarea rows={4} required={sec.multi && !v.measure} value={v.title} placeholder={sec.multi ? 'e.g. Endorsement received … and dated … from …, re: …' : sec.label} onChange={set('title')} />
       </label>
-      {sec.multi && (
-        <label className="span2">
-          Nested list (optional)
-          <textarea
-            rows={5}
-            value={v.subitems}
-            onChange={set('subitems')}
-            placeholder={'1. First item\n  a) Nested alphabetic item\n    1. Further detail\n2. Next item'}
-          />
-          <span className="field-hint">Use “1.” for numbered items or “a)” / “(a)” for alphabetic items. Indent each nested level by two spaces.</span>
-        </label>
-      )}
       <label className="span2">
         Optional birthday video (loops during live session)
         <input type="file" accept="video/*" onChange={uploadVideo} />
@@ -292,7 +280,6 @@ export default function AgendaBuilder({ session }) {
         source: v.source || null,
         title: v.title || null,
         measure: v.measure || null,
-        subitems: v.subitems || '[]',
         birthday_video: v.birthday_video || null,
       };
       if (id) return api.update('lt_agenda_items', id, body);
