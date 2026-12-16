@@ -34,6 +34,53 @@ export const sortItems = (l) => [...l].sort((a, b) => order(a.section) - order(b
 export const rid = (x) => x?.id ?? x;
 export const itemText = (i, m) => (m ? `${m.reference_no} — ${m.title}` : [i.ref_no, i.source, i.title].filter(Boolean).join(' ') || secOf(i.section).label);
 
+export function parseSubitems(value) {
+  if (!String(value || '').trim()) return [];
+  const roots = [];
+  const stack = [];
+  const lines = String(value).split(/\r?\n/).filter((line) => line.trim());
+  for (const line of lines) {
+    const match = line.match(/^(\s*)(?:(\d+)\.|(?:\(([a-z])\)|([a-z])\)))\s+(.+)$/i);
+    if (!match) throw new Error('Use numbered items (1.) or alphabetic items (a) or (a), with two spaces per nesting level.');
+    const indentation = match[1].replace(/\t/g, '  ').length;
+    if (indentation % 2) throw new Error('Indent nested items using exactly two spaces per level.');
+    const level = indentation / 2;
+    const number = match[2];
+    const letter = match[3] || match[4];
+    const node = { type: number ? '1' : letter === letter.toUpperCase() ? 'A' : 'a', text: match[5].trim(), children: [] };
+    if (level > stack.length || (level > 0 && !stack[level - 1])) {
+      throw new Error('Nested items must be indented by two spaces and cannot skip a nesting level.');
+    }
+    if (level === 0) roots.push(node);
+    else stack[level - 1].children.push(node);
+    stack[level] = node;
+    stack.length = level + 1;
+  }
+  return roots;
+}
+
+export function formatSubitems(value) {
+  if (!value) return '';
+  const tree = subitemsOf({ subitems: value });
+  const lines = [];
+  const walk = (nodes, level) => nodes.forEach((node) => {
+    const marker = node.type === '1' ? '1.' : node.type === 'A' ? 'A)' : 'a)';
+    lines.push(`${'  '.repeat(level)}${marker} ${node.text}`);
+    walk(node.children || [], level + 1);
+  });
+  walk(tree, 0);
+  return lines.join('\n');
+}
+
+export function subitemsOf(item) {
+  try {
+    const parsed = typeof item?.subitems === 'string' ? JSON.parse(item.subitems) : item?.subitems;
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export const ACTIONS = {
   ceremony: [['noted', 'Done']],
   rollcall: [['noted', 'Confirm Roll Call']],

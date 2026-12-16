@@ -8,7 +8,7 @@ import { ArrowDown, ArrowUp, FileText, GripVertical, Pencil, Plus, Trash2 } from
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { STATUS, isStaff } from '../lib/workflow';
-import { SECTIONS, SUGGEST, itemText, letterOf, longDate, rid, secOf, sortItems, tag } from '../lib/agendaSections';
+import { SECTIONS, SUGGEST, formatSubitems, itemText, letterOf, longDate, parseSubitems, rid, secOf, sortItems, subitemsOf } from '../lib/agendaSections';
 import { Card, Dialog, ErrorMsg, Loading, StatusBadge } from './ui';
 import RelSelect from './RelSelect';
 
@@ -24,6 +24,8 @@ const Row = memo(function Row({ item, n, m, canEdit, first, last, onMove, onEdit
       <div className="grow">
         {m ? <Link to={`/measures/${m.id}`}>{label}</Link> : label} {m && <StatusBadge code={m.status} />}{' '}
         {item.result !== 'pending' && <span className="badge" style={{ '--c': '#2f855a' }}>{item.result}</span>}
+        {subitemsOf(item).length > 0 && <span className="badge">Nested list</span>}
+        {item.birthday_video && <span className="badge">Looped birthday video</span>}
       </div>
       {canEdit && (
         <div className="row">
@@ -38,7 +40,16 @@ const Row = memo(function Row({ item, n, m, canEdit, first, last, onMove, onEdit
 });
 
 function ItemForm({ sec, item, used, onSave, onCancel, busy, error }) {
-  const [v, setV] = useState({ ref_no: item?.ref_no || '', source: item?.source || '', title: item?.title || '', measure: rid(item?.measure) || '' });
+  const [v, setV] = useState({
+    ref_no: item?.ref_no || '',
+    source: item?.source || '',
+    title: item?.title || '',
+    measure: rid(item?.measure) || '',
+    subitems: formatSubitems(item?.subitems),
+    birthday_video: rid(item?.birthday_video) || '',
+  });
+  const [formError, setFormError] = useState(null);
+  const [uploading, setUploading] = useState(false);
   const want = SUGGEST[sec.key] || [];
   const sug = useQuery({
     queryKey: ['builder', 'sug', sec.key],
@@ -47,8 +58,36 @@ function ItemForm({ sec, item, used, onSave, onCancel, busy, error }) {
     select: (r) => r.data.filter((m) => !used.has(m.id)),
   });
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
+  const uploadVideo = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFormError(null);
+    if (!file.type.startsWith('video/')) {
+      setFormError(new Error('Choose a video file.'));
+      e.target.value = '';
+      return;
+    }
+    setUploading(true);
+    try {
+      const response = await api.upload(file);
+      setV((current) => ({ ...current, birthday_video: response.data.id }));
+    } catch (err) {
+      setFormError(err instanceof Error ? err : new Error('Video upload failed.'));
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
   return (
-    <form className="form-grid" onSubmit={(e) => { e.preventDefault(); onSave(v); }}>
+    <form className="form-grid" onSubmit={(e) => {
+      e.preventDefault();
+      setFormError(null);
+      try {
+        onSave({ ...v, subitems: JSON.stringify(parseSubitems(v.subitems)) });
+      } catch (err) {
+        setFormError(err);
+      }
+    }}>
       {sec.multi && (
         <label className="span2">
           Link legislative measure (optional)
@@ -73,10 +112,32 @@ function ItemForm({ sec, item, used, onSave, onCancel, busy, error }) {
         {sec.multi && !v.measure && ' *'}
         <textarea rows={4} required={sec.multi && !v.measure} value={v.title} placeholder={sec.multi ? 'e.g. Endorsement received … and dated … from …, re: …' : sec.label} onChange={set('title')} />
       </label>
-      <ErrorMsg error={error} />
+      {sec.multi && (
+        <label className="span2">
+          Nested list (optional)
+          <textarea
+            rows={5}
+            value={v.subitems}
+            onChange={set('subitems')}
+            placeholder={'1. First item\n  a) Nested alphabetic item\n    1. Further detail\n2. Next item'}
+          />
+          <span className="field-hint">Use “1.” for numbered items or “a)” / “(a)” for alphabetic items. Indent each nested level by two spaces.</span>
+        </label>
+      )}
+      <label className="span2">
+        Optional birthday video (loops during live session)
+        <input type="file" accept="video/*" onChange={uploadVideo} />
+        {v.birthday_video && (
+          <span className="row">
+            <span className="field-hint">Video uploaded.</span>
+            <button type="button" className="btn ghost sm" onClick={() => setV({ ...v, birthday_video: '' })}>Remove video</button>
+          </span>
+        )}
+      </label>
+      <ErrorMsg error={error || formError} />
       <div className="dlg-foot">
         <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>
-        <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save item'}</button>
+        <button className="btn" disabled={busy || uploading}>{uploading ? 'Uploading video…' : busy ? 'Saving…' : 'Save item'}</button>
       </div>
     </form>
   );
@@ -133,7 +194,15 @@ export default function AgendaBuilder({ session }) {
   const save = useMutation({
     onSuccess: () => { setDlg(null); refresh(); },
     mutationFn: async ({ id, section, v }) => {
-      const body = { section, ref_no: v.ref_no || null, source: v.source || null, title: v.title || null, measure: v.measure || null };
+      const body = {
+        section,
+        ref_no: v.ref_no || null,
+        source: v.source || null,
+        title: v.title || null,
+        measure: v.measure || null,
+        subitems: v.subitems || '[]',
+        birthday_video: v.birthday_video || null,
+      };
       if (id) return api.update('lt_agenda_items', id, body);
       return api.create('lt_agenda_items', { ...body, session: sid, result: 'pending', order_no: Math.max(0, ...(items.data || []).map((i) => i.order_no)) + 1 });
     },

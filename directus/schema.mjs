@@ -262,6 +262,8 @@ const COLLECTIONS = [
       str('ref_no'),
       str('source', { max: 500 }),
       txt('title'),
+      txt('subitems'),
+      str('birthday_video'),
       m2o('measure'),
       str('result', { default: 'pending' }),
       txt('remarks'),

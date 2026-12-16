@@ -8,6 +8,7 @@ import {
   noticeTime,
   ordinal,
   rid,
+  subitemsOf,
   weekdayDate,
 } from './agendaSections';
 
@@ -223,6 +224,50 @@ function splitLongWords(doc, words, maxWidth) {
   });
 }
 
+function drawNestedItems(doc, items, { y, x, maxWidth, ensureSpace, level = 0 }) {
+  let currentY = y;
+  const alphaLabel = (index, upper) => {
+    let number = index + 1;
+    let label = '';
+    while (number > 0) {
+      number--;
+      label = String.fromCharCode((upper ? 65 : 97) + (number % 26)) + label;
+      number = Math.floor(number / 26);
+    }
+    return `${label}.`;
+  };
+  for (let start = 0; start < items.length;) {
+    const type = items[start].type || '1';
+    let end = start + 1;
+    while (end < items.length && (items[end].type || '1') === type) end++;
+    const group = items.slice(start, end);
+    for (let index = 0; index < group.length; index++) {
+      const item = group[index];
+      const indent = level * 0.22;
+      const itemX = x + indent;
+      const label = type === '1' ? `${index + 1}.` : alphaLabel(index, type === 'A');
+      currentY = ensureSpace(ITEM_LH, currentY);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(ITEM_SIZE);
+      doc.text(label, itemX, currentY);
+      currentY = drawWrappedText(doc, item.text, {
+        x: itemX + 0.22,
+        y: currentY,
+        maxWidth: maxWidth - indent - 0.22,
+        lineHeight: ITEM_LH,
+        fontSize: ITEM_SIZE,
+        ensureSpace,
+      });
+      if (item.children?.length) {
+        currentY = drawNestedItems(doc, item.children, { y: currentY, x, maxWidth, ensureSpace, level: level + 1 });
+      }
+      currentY += 0.04;
+    }
+    start = end;
+  }
+  return currentY;
+}
+
 function drawCreedBox(doc, y, ensureSpace) {
   const boxX = MARGIN_L + 0.3;
   const boxW = CONTENT_W - 0.3;
@@ -396,6 +441,15 @@ function renderSingleNotice(doc, { ses, town, province, recipient, secretary, it
             fontSize: ITEM_SIZE,
             ensureSpace,
           });
+          const nested = subitemsOf(item);
+          if (nested.length) {
+            y = drawNestedItems(doc, nested, {
+              y,
+              x: MARGIN_L + subIndent + 0.24,
+              maxWidth: CONTENT_W - subIndent - 0.24,
+              ensureSpace,
+            });
+          }
           y += 0.08;
         }
         y += 0.04;
@@ -439,6 +493,15 @@ function renderSingleNotice(doc, { ses, town, province, recipient, secretary, it
             fontSize: ITEM_SIZE,
             ensureSpace,
           });
+          const nested = subitemsOf(item);
+          if (nested.length) {
+            y = drawNestedItems(doc, nested, {
+              y,
+              x: MARGIN_L + 0.7,
+              maxWidth: CONTENT_W - 0.7,
+              ensureSpace,
+            });
+          }
           y += 0.09;
         }
         y += 0.04;
