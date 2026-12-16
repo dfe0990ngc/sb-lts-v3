@@ -15,7 +15,7 @@ const formatHon = (n = '') => {
 
 function SingleNotice({ ses, cfg, town, province, recipient, secretary, items, ms, noticeDateOverride }) {
   const by = (k) => items.filter((i) => i.section === k);
-  const line = (i) => <li key={i.id}>{itemText(i, ms?.get(rid(i.measure)))}</li>;
+  const line = (i) => <li key={i.id} className="notice-agenda-item">{itemText(i, ms?.get(rid(i.measure)))}</li>;
   const nDate = noticeDateOverride || (ses.notice_date || new Date().toISOString()).slice(0, 10);
   const formattedDate = new Date(`${nDate}T00:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   const salutation = recipient?.salutation ? `${recipient.salutation}:` : "Ma'am/Sir:";

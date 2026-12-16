@@ -153,7 +153,7 @@ function drawWrappedText(doc, text, { x, y, maxWidth, lineHeight, font = 'helvet
   doc.setFont(font, style);
   doc.setFontSize(fontSize);
 
-  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  const words = splitLongWords(doc, String(text || '').trim().split(/\s+/).filter(Boolean), Math.max(0.5, maxWidth - firstIndent));
   if (!words.length) return y;
 
   const lines = [];
@@ -186,7 +186,7 @@ function drawWrappedText(doc, text, { x, y, maxWidth, lineHeight, font = 'helvet
 function measureWrappedLines(doc, text, maxWidth, fontSize, firstIndent = 0) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(fontSize);
-  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  const words = splitLongWords(doc, String(text || '').trim().split(/\s+/).filter(Boolean), Math.max(0.5, maxWidth - firstIndent));
   if (!words.length) return [];
   const lines = [];
   let cur = '';
@@ -203,6 +203,24 @@ function measureWrappedLines(doc, text, maxWidth, fontSize, firstIndent = 0) {
   }
   if (cur) lines.push({ text: cur, indent: lines.length === 0 ? firstIndent : 0 });
   return lines;
+}
+
+function splitLongWords(doc, words, maxWidth) {
+  return words.flatMap((word) => {
+    if (doc.getTextWidth(word) <= maxWidth) return [word];
+    const chunks = [];
+    let chunk = '';
+    for (const character of Array.from(word)) {
+      if (chunk && doc.getTextWidth(`${chunk}${character}`) > maxWidth) {
+        chunks.push(chunk);
+        chunk = character;
+      } else {
+        chunk += character;
+      }
+    }
+    if (chunk) chunks.push(chunk);
+    return chunks;
+  });
 }
 
 function drawCreedBox(doc, y, ensureSpace) {

@@ -646,7 +646,7 @@ export default function LiveSession() {
               subtitle={`Item ${idx + 1} of ${items.length}${cur.result !== 'pending' ? ` · Recorded: ${nice(cur.result)}` : ''}`}
               actions={cur.result !== 'pending' && <span className="badge" style={{ '--c': '#2f855a' }}>{nice(cur.result)}</span>}
             >
-              <p className="lead">{itemText(cur, m)}</p>
+              <p className="lead projection-item-text">{itemText(cur, m)}</p>
 
               {m && (
                 <div className="row" style={{ marginBottom: 12 }}>
