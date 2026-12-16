@@ -431,6 +431,8 @@ Votes must be recorded before approval or adoption actions.
 10. Save.
 11. Verify that items appear in the correct order.
 
+In the Agenda builder, drag an item onto another item's text in the same section to make it a nested sub-item. Use **Move to top level** to undo the nesting. The hierarchy is included in the Notice of Session preview, PDF download, and print output.
+
 ## 7.3 Prepare Notice of Session
 
 1. Open the session record.

@@ -331,6 +331,11 @@ export async function mockRequest(method, path, { body, params } = {}) {
     return { data: expand(c, r) };
   }
   if (method === 'DELETE') {
+    if (c === 'lt_agenda_items') {
+      db[key].forEach((item) => {
+        if ((typeof item.parent_item === 'object' ? item.parent_item?.id : item.parent_item) === b) item.parent_item = null;
+      });
+    }
     db[key] = db[key].filter((x) => x.id !== b);
     return { data: null };
   }

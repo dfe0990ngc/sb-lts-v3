@@ -46,7 +46,7 @@ Set `VITE_USE_MOCK=false` and `VITE_DIRECTUS_URL=...` in `.env` when connecting 
 
 ## Key Features
 - **Workflow & SP Review**: Tracks drafts, filing, Secretariat review, 1st/2nd/3rd reading, Mayor transmittal/signing/veto, mandatory 30-day Sangguniang Panlalawigan (SP) Review under RA 7160 Sec. 56, posting/publication, and effectivity.
-- **Live Session Mode & Printable Notice**: Quorum calculation (including Ex-Officio ABC & SK), inline roll-call voting, committee referrals, floor items, and Sta. Cruz formatted individual/batch Notice of Session printing.
+- **Live Session Mode & Printable Notice**: Quorum calculation (including Ex-Officio ABC & SK), inline roll-call voting, committee referrals, floor items, drag-to-nest agenda items, and nested items in Sta. Cruz formatted individual/batch Notice of Session PDFs.
 - **Document Library & Chain of Custody**: PDF uploads to Directus 11 `/files` with automatic client-side text extraction (`pdfjs-dist`), version archiving, and `lt_document_movements` tracking.
 - **Member Avatars**: Image uploads on `lt_members.avatar` via Directus 11 `/files` and `/assets/:id` image transforms, displayed in member cards, profiles, legislative tracker, measure detail, roll-call attendance, and vote sheets.
 - **Global Advance Search & Searchable Dropdowns**: Multi-keyword AND-logic full-text search across measures, PDF text, sessions, agenda items, committees, members, barangay reviews, and document movements, plus searchable relation dropdowns system-wide.

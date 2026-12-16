@@ -34,6 +34,57 @@ export const sortItems = (l) => [...l].sort((a, b) => order(a.section) - order(b
 export const rid = (x) => x?.id ?? x;
 export const itemText = (i, m) => (m ? `${m.reference_no} — ${m.title}` : [i.ref_no, i.source, i.title].filter(Boolean).join(' ') || secOf(i.section).label);
 
+export function buildAgendaTree(items) {
+  const sorted = sortItems(items);
+  const nodes = new Map(sorted.map((item) => [item.id, { ...item, children: [] }]));
+  const roots = [];
+  for (const item of sorted) {
+    const node = nodes.get(item.id);
+    const parentId = rid(item.parent_item);
+    const parent = nodes.get(parentId);
+    let ancestor = parent;
+    let cyclic = false;
+    const visited = new Set();
+    while (ancestor) {
+      if (ancestor.id === item.id || visited.has(ancestor.id)) {
+        cyclic = true;
+        break;
+      }
+      visited.add(ancestor.id);
+      ancestor = nodes.get(rid(ancestor.parent_item));
+    }
+    if (parent && !cyclic && parent.section === item.section && rid(parent.session) === rid(item.session)) {
+      parent.children.push(node);
+    } else {
+      roots.push(node);
+    }
+  }
+  return roots;
+}
+
+export function flattenAgendaTree(nodes) {
+  const items = [];
+  const seen = new Set();
+  const visit = (list) => list.forEach((node) => {
+    if (seen.has(node.id)) return;
+    seen.add(node.id);
+    const { children, ...item } = node;
+    items.push(item);
+    visit(children || []);
+  });
+  visit(nodes);
+  return items;
+}
+
+export function nestedAgendaItems(item, measures, level = 1) {
+  const agendaChildren = (item.children || []).map((child) => ({
+    type: level % 2 ? 'a' : '1',
+    text: itemText(child, measures?.get(rid(child.measure))),
+    children: nestedAgendaItems(child, measures, level + 1),
+  }));
+  return [...agendaChildren, ...subitemsOf(item)];
+}
+
 export function parseSubitems(value) {
   if (!String(value || '').trim()) return [];
   const roots = [];

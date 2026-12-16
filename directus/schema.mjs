@@ -257,6 +257,7 @@ const COLLECTIONS = [
     fields: [
       uuidPk(),
       m2o('session', { required: true }),
+      m2o('parent_item'),
       int('order_no', { required: true }),
       str('section', { required: true }),
       str('ref_no'),
@@ -373,6 +374,7 @@ const RELATIONS = [
   ['lt_document_movements', 'measure', 'lt_measures', 'CASCADE'],
   ['lt_document_movements', 'document', 'lt_documents', 'SET NULL'],
   ['lt_agenda_items', 'session', 'lt_sessions', 'CASCADE'],
+  ['lt_agenda_items', 'parent_item', 'lt_agenda_items', 'SET NULL'],
   ['lt_agenda_items', 'measure', 'lt_measures', 'SET NULL'],
   ['lt_referrals', 'measure', 'lt_measures', 'CASCADE'],
   ['lt_referrals', 'committee', 'lt_committees', 'CASCADE'],

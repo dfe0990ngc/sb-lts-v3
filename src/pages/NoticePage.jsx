@@ -4,7 +4,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Download, FileText, Printer, Users } from 'lucide-react';
 import { api } from '../api/client';
 import { Dialog, ErrorMsg, Loading } from '../components/ui';
-import { CREED, POSITION_LABEL, SECTIONS, itemText, noticeTime, ordinal, rid, sortItems, subitemsOf, weekdayDate } from '../lib/agendaSections';
+import { CREED, POSITION_LABEL, SECTIONS, buildAgendaTree, itemText, nestedAgendaItems, noticeTime, ordinal, rid, sortItems, weekdayDate } from '../lib/agendaSections';
 import { generateNoticePdf } from '../lib/noticePdf';
 
 const stripHon = (n = '') => n.replace(/^hon\.?\s*/i, '').trim();
@@ -35,7 +35,7 @@ function NestedList({ items }) {
 function SingleNotice({ ses, cfg, town, province, recipient, secretary, items, ms, noticeDateOverride }) {
   const by = (k) => items.filter((i) => i.section === k);
   const line = (i) => {
-    const children = subitemsOf(i);
+    const children = nestedAgendaItems(i, ms);
     return (
       <li key={i.id} className="notice-agenda-item">
         {itemText(i, ms?.get(rid(i.measure)))}
@@ -116,10 +116,12 @@ function SingleNotice({ ses, cfg, town, province, recipient, secretary, items, m
             );
           }
           const { x, list } = entry;
+          const fixedNested = !x.multi && list[0] ? nestedAgendaItems(list[0], ms) : [];
           return (
             <li key={x.key}>
               <b>{x.multi ? x.label : (list[0]?.title || x.label)}</b>
               {x.multi && list.length > 0 && <ol>{list.map(line)}</ol>}
+              {fixedNested.length > 0 && <NestedList items={fixedNested} />}
               {x.key === 'councilors_creed' && (
                 <div className="creed">
                   <h4>THE COUNCILOR'S CREED</h4>
@@ -169,8 +171,9 @@ export default function NoticePage() {
   });
 
   const ses = s.data?.data;
-  const items = sortItems(a.data?.data || []);
-  const mids = [...new Set(items.map((i) => rid(i.measure)).filter(Boolean))].sort();
+  const flatItems = sortItems(a.data?.data || []);
+  const items = buildAgendaTree(flatItems);
+  const mids = [...new Set(flatItems.map((i) => rid(i.measure)).filter(Boolean))].sort();
   const ms = useQuery({
     queryKey: ['notice', 'measures', mids.join(',')],
     enabled: mids.length > 0,

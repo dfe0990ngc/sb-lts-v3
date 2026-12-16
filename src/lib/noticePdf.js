@@ -5,10 +5,10 @@ import {
   SECTIONS,
   itemText,
   letterOf,
+  nestedAgendaItems,
   noticeTime,
   ordinal,
   rid,
-  subitemsOf,
   weekdayDate,
 } from './agendaSections';
 
@@ -441,7 +441,7 @@ function renderSingleNotice(doc, { ses, town, province, recipient, secretary, it
             fontSize: ITEM_SIZE,
             ensureSpace,
           });
-          const nested = subitemsOf(item);
+          const nested = nestedAgendaItems(item, ms);
           if (nested.length) {
             y = drawNestedItems(doc, nested, {
               y,
@@ -471,6 +471,18 @@ function renderSingleNotice(doc, { ses, town, province, recipient, secretary, it
       });
       y += 0.06;
 
+      if (!x.multi && list[0]) {
+        const nested = nestedAgendaItems(list[0], ms);
+        if (nested.length) {
+          y = drawNestedItems(doc, nested, {
+            y,
+            x: MARGIN_L + 0.46,
+            maxWidth: CONTENT_W - 0.46,
+            ensureSpace,
+          });
+        }
+      }
+
       if (x.key === 'councilors_creed') {
         y = drawCreedBox(doc, y + 0.04, ensureSpace);
       }
@@ -493,7 +505,7 @@ function renderSingleNotice(doc, { ses, town, province, recipient, secretary, it
             fontSize: ITEM_SIZE,
             ensureSpace,
           });
-          const nested = subitemsOf(item);
+          const nested = nestedAgendaItems(item, ms);
           if (nested.length) {
             y = drawNestedItems(doc, nested, {
               y,

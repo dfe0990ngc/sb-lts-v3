@@ -1,39 +1,99 @@
 import { memo, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, FileText, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, CornerUpLeft, FileText, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { STATUS, isStaff } from '../lib/workflow';
-import { SECTIONS, SUGGEST, formatSubitems, itemText, letterOf, longDate, parseSubitems, rid, secOf, sortItems, subitemsOf } from '../lib/agendaSections';
+import { SECTIONS, SUGGEST, buildAgendaTree, flattenAgendaTree, formatSubitems, itemText, letterOf, longDate, parseSubitems, rid, secOf, sortItems, subitemsOf } from '../lib/agendaSections';
 import { Card, Dialog, ErrorMsg, Loading, StatusBadge } from './ui';
 import RelSelect from './RelSelect';
 
 const NONDRAFT = { status: { _in: Object.keys(STATUS).filter((s) => s !== 'draft') } };
 
-const Row = memo(function Row({ item, n, m, canEdit, first, last, onMove, onEdit, onRemove }) {
+function siblingList(nodes, id) {
+  for (const node of nodes) {
+    if (node.id === id) return nodes;
+    const found = siblingList(node.children || [], id);
+    if (found) return found;
+  }
+  return null;
+}
+
+function findNode(nodes, id) {
+  for (const node of nodes) {
+    if (node.id === id) return node;
+    const found = findNode(node.children || [], id);
+    if (found) return found;
+  }
+  return null;
+}
+
+function removeNode(nodes, id) {
+  for (let index = 0; index < nodes.length; index++) {
+    if (nodes[index].id === id) return nodes.splice(index, 1)[0];
+    const found = removeNode(nodes[index].children || [], id);
+    if (found) return found;
+  }
+  return null;
+}
+
+function containsNode(node, id) {
+  return node.id === id || (node.children || []).some((child) => containsNode(child, id));
+}
+
+function canNest(active, target) {
+  return !!active && active.id !== target.id && active.section === target.section && !containsNode(active, target.id);
+}
+
+function agendaCollisionDetection(args) {
+  const nestIds = new Set(pointerWithin(args)
+    .map((collision) => collision.id)
+    .filter((id) => String(id).startsWith('nest:')));
+  if (!nestIds.size) return closestCenter(args);
+  return closestCenter({
+    ...args,
+    droppableContainers: args.droppableContainers.filter((container) => nestIds.has(container.id)),
+  });
+}
+
+const Row = memo(function Row({ item, n, index, level, siblings, m, measures, canEdit, onMove, onEdit, onRemove, onUnnest }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: !canEdit });
+  const { setNodeRef: setNestRef, isOver } = useDroppable({ id: `nest:${item.id}` });
   const label = itemText(item, m);
   return (
-    <li ref={setNodeRef} className="arow" style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.6 : 1 }}>
-      {canEdit && <button type="button" className="drag" aria-label={`Drag to reorder: ${label.slice(0, 60)}`} {...attributes} {...listeners}><GripVertical size={16} /></button>}
-      {n && <span className="arow-n">{n}.</span>}
-      <div className="grow">
-        {m ? <Link to={`/measures/${m.id}`}>{label}</Link> : label} {m && <StatusBadge code={m.status} />}{' '}
-        {item.result !== 'pending' && <span className="badge" style={{ '--c': '#2f855a' }}>{item.result}</span>}
-        {subitemsOf(item).length > 0 && <span className="badge">Nested list</span>}
-        {item.birthday_video && <span className="badge">Looped birthday video</span>}
-      </div>
-      {canEdit && (
-        <div className="row">
-          <button type="button" className="icon-btn" disabled={first} aria-label="Move up" onClick={() => onMove(item, -1)}><ArrowUp size={16} /></button>
-          <button type="button" className="icon-btn" disabled={last} aria-label="Move down" onClick={() => onMove(item, 1)}><ArrowDown size={16} /></button>
-          <button type="button" className="icon-btn" aria-label="Edit item" onClick={() => onEdit(item)}><Pencil size={15} /></button>
-          <button type="button" className="icon-btn" aria-label="Remove item" onClick={() => onRemove(item)}><Trash2 size={15} /></button>
+    <li ref={setNodeRef} className="agenda-node" style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.6 : 1 }}>
+      <div ref={setNestRef} className={`arow agenda-nest-target${isOver ? ' is-over' : ''}`} role="group" aria-label={`Agenda item drop target: ${label}`} title={`Drop a dragged item here to nest it under ${label}`}>
+        {canEdit && <button type="button" className="drag" aria-label={`Drag to reorder: ${label.slice(0, 60)}`} {...attributes} {...listeners}><GripVertical size={16} /></button>}
+        {(n || level > 0) && <span className="arow-n">{level === 0 ? `${n}.` : level % 2 ? `${String.fromCharCode(97 + (index % 26))}.` : `${index + 1}.`}</span>}
+        <div className="grow">
+          {m ? <Link to={`/measures/${m.id}`}>{label}</Link> : label} {m && <StatusBadge code={m.status} />}{' '}
+          {item.result !== 'pending' && <span className="badge" style={{ '--c': '#2f855a' }}>{item.result}</span>}
+          {subitemsOf(item).length > 0 && <span className="badge">Nested list</span>}
+          {item.children?.length > 0 && <span className="badge">Parent · {item.children.length}</span>}
+          {item.birthday_video && <span className="badge">Looped birthday video</span>}
         </div>
+        {canEdit && (
+          <div className="row">
+            {level > 0 && <button type="button" className="icon-btn" aria-label="Move to top level" title="Move to top level" onClick={() => onUnnest(item)}><CornerUpLeft size={15} /></button>}
+            <button type="button" className="icon-btn" disabled={index === 0} aria-label="Move up" onClick={() => onMove(item, -1)}><ArrowUp size={16} /></button>
+            <button type="button" className="icon-btn" disabled={index === siblings.length - 1} aria-label="Move down" onClick={() => onMove(item, 1)}><ArrowDown size={16} /></button>
+            <button type="button" className="icon-btn" aria-label="Edit item" onClick={() => onEdit(item)}><Pencil size={15} /></button>
+            <button type="button" className="icon-btn" aria-label="Remove item" onClick={() => onRemove(item)}><Trash2 size={15} /></button>
+          </div>
+        )}
+      </div>
+      {item.children?.length > 0 && (
+        <SortableContext items={item.children.map((child) => child.id)} strategy={verticalListSortingStrategy}>
+          <ul className="alist agenda-children">
+            {item.children.map((child, childIndex) => (
+              <Row key={child.id} item={child} index={childIndex} level={level + 1} siblings={item.children} m={measures.get(rid(child.measure))} measures={measures} canEdit={canEdit} onMove={onMove} onEdit={onEdit} onRemove={onRemove} onUnnest={onUnnest} />
+            ))}
+          </ul>
+        </SortableContext>
       )}
     </li>
   );
@@ -161,35 +221,72 @@ export default function AgendaBuilder({ session }) {
   const refresh = () => ['crud', 'live', 'crud-one', 'crud-enrich', 'insight'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
   const measures = useMemo(() => new Map((ms.data || []).map((m) => [m.id, m])), [ms.data]);
   const ordered = useMemo(() => sortItems(items.data || []), [items.data]);
-  const byKey = useMemo(() => Object.fromEntries(SECTIONS.map((s) => [s.key, ordered.filter((i) => i.section === s.key)])), [ordered]);
-  const extra = useMemo(() => ordered.filter((i) => !SECTIONS.some((s) => s.key === i.section)), [ordered]);
-  const lists = () => [...SECTIONS.map((s) => byKey[s.key]), extra];
+  const tree = useMemo(() => buildAgendaTree(ordered), [ordered]);
+  const byKey = useMemo(() => Object.fromEntries(SECTIONS.map((s) => [s.key, tree.filter((i) => i.section === s.key)])), [tree]);
+  const extra = useMemo(() => tree.filter((i) => !SECTIONS.some((s) => s.key === i.section)), [tree]);
 
   const persist = useMutation({
-    onMutate: (next) => { qc.setQueryData(key, { data: next }); setMsg('Saving…'); },
-    mutationFn: async (next) => {
-      const old = new Map((items.data || []).map((i) => [i.id, i]));
-      await Promise.all(next.filter((i) => old.get(i.id)?.order_no !== i.order_no).map((i) => api.update('lt_agenda_items', i.id, { order_no: i.order_no })));
-    },
+    onMutate: ({ next }) => { qc.setQueryData(key, { data: next }); setMsg('Saving…'); },
+    mutationFn: async ({ updates }) => Promise.all(updates.map(({ id, order_no, parent_item }) => api.update('lt_agenda_items', id, { order_no, parent_item: parent_item || null }))),
     onSuccess: () => setMsg('Order saved.'),
     onError: (e) => setMsg(`Could not save: ${e.message}`),
     onSettled: refresh,
   });
-  const commit = (ls) => persist.mutate(ls.flat().map((i, n) => ({ ...i, order_no: n + 1 })));
-  const onDragEnd = ({ active, over }) => {
-    if (!over || active.id === over.id) return;
-    const ls = lists();
-    const li = ls.findIndex((l) => l.some((i) => i.id === active.id));
-    if (li < 0 || !ls[li].some((i) => i.id === over.id)) return;
-    ls[li] = arrayMove(ls[li], ls[li].findIndex((i) => i.id === active.id), ls[li].findIndex((i) => i.id === over.id));
-    commit(ls);
+  const commit = (nextTree) => {
+    const old = new Map((items.data || []).map((item) => [item.id, item]));
+    const next = flattenAgendaTree(nextTree).map((item, index) => ({ ...item, order_no: index + 1 }));
+    const updates = next.filter((item) => (
+      old.get(item.id)?.order_no !== item.order_no
+      || rid(old.get(item.id)?.parent_item) !== rid(item.parent_item)
+    ));
+    persist.mutate({ next, updates });
   };
-  const onMove = (item, d) => {
-    const ls = lists();
-    const li = ls.findIndex((l) => l.some((i) => i.id === item.id));
-    const i = ls[li].findIndex((x) => x.id === item.id);
-    ls[li] = arrayMove(ls[li], i, i + d);
-    commit(ls);
+  const onDragEnd = ({ active, over }) => {
+    if (!over) return;
+    if (active.id === over.id) return;
+    const nextTree = buildAgendaTree(items.data || []);
+    if (String(over.id).startsWith('nest:')) {
+      const targetId = String(over.id).slice(5);
+      const dragged = findNode(nextTree, active.id);
+      const target = findNode(nextTree, targetId);
+      if (!dragged || !target || !canNest(dragged, target)) {
+        setMsg('Choose a different item in the same section; an item cannot be nested under itself or its descendants.');
+        return;
+      }
+      const moved = removeNode(nextTree, active.id);
+      moved.parent_item = target.id;
+      target.children.push(moved);
+      commit(nextTree);
+      return;
+    }
+    const from = siblingList(nextTree, active.id);
+    const to = siblingList(nextTree, over.id);
+    if (!from || from !== to) return;
+    const oldIndex = from.findIndex((item) => item.id === active.id);
+    const newIndex = from.findIndex((item) => item.id === over.id);
+    if (oldIndex >= 0 && newIndex >= 0) {
+      from.splice(0, from.length, ...arrayMove(from, oldIndex, newIndex));
+      commit(nextTree);
+    }
+  };
+  const onMove = (item, direction) => {
+    const nextTree = buildAgendaTree(items.data || []);
+    const siblings = siblingList(nextTree, item.id);
+    if (!siblings) return;
+    const index = siblings.findIndex((node) => node.id === item.id);
+    const nextIndex = index + direction;
+    if (index >= 0 && nextIndex >= 0 && nextIndex < siblings.length) {
+      siblings.splice(0, siblings.length, ...arrayMove(siblings, index, nextIndex));
+      commit(nextTree);
+    }
+  };
+  const onUnnest = (item) => {
+    const nextTree = buildAgendaTree(items.data || []);
+    const moved = removeNode(nextTree, item.id);
+    if (!moved) return;
+    moved.parent_item = null;
+    nextTree.push(moved);
+    commit(nextTree);
   };
   const save = useMutation({
     onSuccess: () => { setDlg(null); refresh(); },
@@ -251,7 +348,7 @@ export default function AgendaBuilder({ session }) {
           <SortableContext items={list.map((i) => i.id)} strategy={verticalListSortingStrategy}>
             <ul className="alist">
               {list.map((i, n) => (
-                <Row key={i.id} item={i} n={s.multi ? n + 1 : null} m={measures.get(rid(i.measure))} canEdit={canEdit} first={n === 0} last={n === list.length - 1} onMove={onMove} onEdit={(it) => setDlg({ section: s.key, item: it })} onRemove={setDel} />
+                <Row key={i.id} item={i} n={s.multi ? n + 1 : null} index={n} level={0} siblings={list} m={measures.get(rid(i.measure))} measures={measures} canEdit={canEdit} onMove={onMove} onEdit={(it) => setDlg({ section: s.key, item: it })} onRemove={setDel} onUnnest={onUnnest} />
               ))}
             </ul>
           </SortableContext>
@@ -262,7 +359,7 @@ export default function AgendaBuilder({ session }) {
   return (
     <Card
       title="Agenda · Order of Business"
-      subtitle="Follows the Notice of Session. Add the items for each part, drag to reorder, then publish so members can prepare."
+      subtitle="Follows the Notice of Session. Drag a row to reorder it, or drop it onto another item's text in the same section to make it a sub-item. Publish so members can prepare."
       actions={(
         <span className="row">
           <span className="badge" style={{ '--c': published ? '#2f855a' : '#718096' }}>{published ? 'Published' : secOf(session.status).label}</span>
@@ -280,7 +377,11 @@ export default function AgendaBuilder({ session }) {
         </div>
       )}
       <ErrorMsg error={remove.error || publish.error || standard.error} />
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={agendaCollisionDetection}
+        onDragEnd={onDragEnd}
+      >
         {SECTIONS.map((s) => {
           const out = [];
           if (s.group && s.group !== group) { group = s.group; out.push(<h2 className="grp" key={`g-${s.group}`}><span className="ltr">{letterOf(s)}</span> {s.group}</h2>); }
@@ -294,14 +395,14 @@ export default function AgendaBuilder({ session }) {
             <SortableContext items={extra.map((i) => i.id)} strategy={verticalListSortingStrategy}>
               <ul className="alist">
                 {extra.map((i, n) => (
-                  <Row key={i.id} item={i} n={n + 1} m={measures.get(rid(i.measure))} canEdit={canEdit} first={n === 0} last={n === extra.length - 1} onMove={onMove} onEdit={(it) => setDlg({ section: it.section, item: it })} onRemove={setDel} />
+                  <Row key={i.id} item={i} n={n + 1} index={n} level={0} siblings={extra} m={measures.get(rid(i.measure))} measures={measures} canEdit={canEdit} onMove={onMove} onEdit={(it) => setDlg({ section: it.section, item: it })} onRemove={setDel} onUnnest={onUnnest} />
                 ))}
               </ul>
             </SortableContext>
           </section>
         )}
       </DndContext>
-      <p className="muted small" aria-live="polite">{canEdit ? msg || 'Drag the handle or use the arrows to reorder within a part.' : ''}</p>
+      <p className="muted small" aria-live="polite">{canEdit ? msg || "Drag the handle to reorder. Drop onto an item's text to nest it; use the return arrow to move a child back to the top level." : ''}</p>
       <Dialog
         open={!!dlg}
         onClose={() => setDlg(null)}
