@@ -38,14 +38,12 @@ export default function LiveSession() {
   const [isFs, setIsFs] = useState(false);
   const [projector, setProjector] = useState(true);
   const [fsNote, setFsNote] = useState('');
-  const [projectionDefault, setProjectionDefault] = useState(true);
   const [projectionExited, setProjectionExited] = useState(
     projected && window.localStorage.getItem(`lt-live-exit-${id}`) === '1'
   );
   const [ceremony, setCeremony] = useState(null);
   const [ceremonyPathIndex, setCeremonyPathIndex] = useState(0);
   const lastAutoCeremonyRef = useRef(null);
-  const projectionInitialSyncRef = useRef(true);
 
   const ceremonies = [
     {
@@ -97,7 +95,6 @@ export default function LiveSession() {
 
   const cur = items.find((i) => i.id === focus) || items.find((i) => i.result === 'pending') || items[items.length - 1] || null;
   const projectedIdentity = projected && (
-    projectionDefault ||
     projectionExited ||
     ['completed', 'cancelled'].includes(ses?.status)
   );
@@ -109,7 +106,6 @@ export default function LiveSession() {
     if (projected) {
       channel.onmessage = (event) => {
         if (event.data?.type === 'focus') {
-          if (event.data.manual) setProjectionDefault(false);
           setFocus(event.data.id);
         }
         if (event.data?.type === 'exit') setProjectionExited(true);
@@ -125,9 +121,7 @@ export default function LiveSession() {
       };
       window.addEventListener('storage', onStorage);
     } else {
-      const manual = !projectionInitialSyncRef.current;
-      projectionInitialSyncRef.current = false;
-      channel.postMessage({ type: 'focus', id: cur?.id || null, manual });
+      channel.postMessage({ type: 'focus', id: cur?.id || null });
     }
     return () => {
       channel.close();

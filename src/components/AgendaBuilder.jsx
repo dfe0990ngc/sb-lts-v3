@@ -50,14 +50,9 @@ function canNest(active, target) {
 }
 
 function agendaCollisionDetection(args) {
-  const nestIds = new Set(pointerWithin(args)
-    .map((collision) => collision.id)
-    .filter((id) => String(id).startsWith('nest:')));
-  if (!nestIds.size) return closestCenter(args);
-  return closestCenter({
-    ...args,
-    droppableContainers: args.droppableContainers.filter((container) => nestIds.has(container.id)),
-  });
+  const nestCollisions = pointerWithin(args).filter((collision) => String(collision.id).startsWith('nest:'));
+  if (nestCollisions.length) return nestCollisions;
+  return closestCenter(args);
 }
 
 const Row = memo(function Row({ item, n, index, level, siblings, m, measures, canEdit, onMove, onEdit, onRemove, onUnnest }) {
