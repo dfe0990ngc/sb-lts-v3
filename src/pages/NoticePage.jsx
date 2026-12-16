@@ -4,7 +4,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Download, FileText, Printer, Users } from 'lucide-react';
 import { api } from '../api/client';
 import { Dialog, ErrorMsg, Loading } from '../components/ui';
-import { CREED, POSITION_LABEL, SECTIONS, itemText, noticeTime, ordinal, rid, sortItems, weekdayDate } from '../lib/agendaSections';
+import { CREED, POSITION_LABEL, SECTIONS, itemText, noticeTime, ordinal, rid, sortItems, subitemsOf, weekdayDate } from '../lib/agendaSections';
 import { generateNoticePdf } from '../lib/noticePdf';
 
 const stripHon = (n = '') => n.replace(/^hon\.?\s*/i, '').trim();
@@ -13,9 +13,36 @@ const formatHon = (n = '') => {
   return clean ? `Hon. ${clean.toUpperCase()}` : '';
 };
 
+function NestedList({ items }) {
+  const groups = [];
+  items.forEach((item) => {
+    const last = groups[groups.length - 1];
+    if (last?.type === item.type) last.items.push(item);
+    else groups.push({ type: item.type || '1', items: [item] });
+  });
+  return groups.map((group, index) => (
+    <ol key={`${group.type}-${index}`} type={group.type}>
+      {group.items.map((item, itemIndex) => (
+        <li key={`${itemIndex}-${item.text}`}>
+          {item.text}
+          {item.children?.length > 0 && <NestedList items={item.children} />}
+        </li>
+      ))}
+    </ol>
+  ));
+}
+
 function SingleNotice({ ses, cfg, town, province, recipient, secretary, items, ms, noticeDateOverride }) {
   const by = (k) => items.filter((i) => i.section === k);
-  const line = (i) => <li key={i.id} className="notice-agenda-item">{itemText(i, ms?.get(rid(i.measure)))}</li>;
+  const line = (i) => {
+    const children = subitemsOf(i);
+    return (
+      <li key={i.id} className="notice-agenda-item">
+        {itemText(i, ms?.get(rid(i.measure)))}
+        {children.length > 0 && <NestedList items={children} />}
+      </li>
+    );
+  };
   const nDate = noticeDateOverride || (ses.notice_date || new Date().toISOString()).slice(0, 10);
   const formattedDate = new Date(`${nDate}T00:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   const salutation = recipient?.salutation ? `${recipient.salutation}:` : "Ma'am/Sir:";

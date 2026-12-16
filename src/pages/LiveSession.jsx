@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Circle, CircleDot, Maximize2, Minimize2, Monitor, Play, Plus, Users } from 'lucide-react';
-import { api } from '../api/client';
+import { api, fileUrl } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { Card, Dialog, ErrorMsg, Loading, MemberAvatar, StatusBadge } from '../components/ui';
 import RelSelect from '../components/RelSelect';
@@ -143,17 +143,23 @@ export default function LiveSession() {
 
   useEffect(() => {
     if (!cur || !projected || !isFs) return;
+    if (cur.birthday_video) {
+      if (lastAutoCeremonyRef.current === cur.id) return;
+      lastAutoCeremonyRef.current = cur.id;
+      playCeremony({ id: cur.id, label: 'Birthday video', src: fileUrl(cur.birthday_video), loop: true });
+      return;
+    }
     const ceremonyItem = ceremonies.find((item) => item.id.replaceAll('-', '_') === cur.section);
     if (!ceremonyItem || lastAutoCeremonyRef.current === cur.id) return;
     lastAutoCeremonyRef.current = cur.id;
     playCeremony(ceremonyItem);
-  }, [cur?.id, cur?.section, projected, isFs]);
+  }, [cur?.id, cur?.section, cur?.birthday_video, projected, isFs]);
 
   useEffect(() => {
     if (!projected || !cur) return;
-    const isCeremonyItem = ceremonies.some((item) => item.id.replaceAll('-', '_') === cur.section);
+    const isCeremonyItem = !!cur.birthday_video || ceremonies.some((item) => item.id.replaceAll('-', '_') === cur.section);
     if (!isCeremonyItem) setCeremony(null);
-  }, [cur?.id, cur?.section, projected]);
+  }, [cur?.id, cur?.section, cur?.birthday_video, projected]);
 
   // Keep fullscreen state in sync when user presses Esc or toggles projector fullscreen
   useEffect(() => {
@@ -501,13 +507,14 @@ export default function LiveSession() {
           <video
             key={`${ceremony.id}-${ceremonyPathIndex}`}
             className="ceremony-video"
-            src={ceremony.paths[ceremonyPathIndex]}
+            src={ceremony.src || ceremony.paths[ceremonyPathIndex]}
             autoPlay
             playsInline
             controls
-            onEnded={closeCeremony}
+            loop={!!ceremony.loop}
+            onEnded={ceremony.loop ? undefined : closeCeremony}
             onError={() => {
-              if (ceremonyPathIndex < ceremony.paths.length - 1) {
+              if (ceremony.paths && ceremonyPathIndex < ceremony.paths.length - 1) {
                 setCeremonyPathIndex((index) => index + 1);
               }
             }}
