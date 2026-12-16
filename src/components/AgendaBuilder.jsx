@@ -119,7 +119,7 @@ function ItemForm({ sec, item, used, measures, parentOptions, onSave, onCancel, 
     queryFn: () => api.items('lt_measures', { filter: { status: { _in: want } }, fields: 'id,reference_no,title,status', limit: 8 }),
     select: (r) => r.data.filter((m) => !used.has(m.id)),
   });
-  const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
+  const set = (k) => (e) => setV((current) => ({ ...current, [k]: e.target.value }));
   const uploadVideo = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -145,7 +145,7 @@ function ItemForm({ sec, item, used, measures, parentOptions, onSave, onCancel, 
       e.preventDefault();
       setFormError(null);
       try {
-        onSave({ ...v, subitems: JSON.stringify(parseSubitems(v.subitems)) });
+        onSave({ ...v, subitems: parseSubitems(v.subitems) });
       } catch (err) {
         setFormError(err);
       }
@@ -153,7 +153,7 @@ function ItemForm({ sec, item, used, measures, parentOptions, onSave, onCancel, 
       {sec.multi && (
         <label className="span2">
           Link legislative measure (optional)
-          <RelSelect collection="lt_measures" labelField="reference_no" sub="title" filter={NONDRAFT} value={v.measure} onChange={(x) => setV({ ...v, measure: x })} />
+          <RelSelect collection="lt_measures" labelField="reference_no" sub="title" filter={NONDRAFT} value={v.measure} onChange={(x) => setV((current) => ({ ...current, measure: x }))} />
           <span className="field-hint">Linking a measure lets Live Mode record readings, votes, and status updates automatically.</span>
         </label>
       )}
@@ -170,7 +170,7 @@ function ItemForm({ sec, item, used, measures, parentOptions, onSave, onCancel, 
         <div className="sugg span2">
           <span className="muted small">Ready for this section:</span>
           {sug.data.map((m) => (
-            <button type="button" key={m.id} className="btn ghost sm" title={m.title} onClick={() => setV({ ...v, measure: m.id, title: v.title || m.title })}>
+            <button type="button" key={m.id} className="btn ghost sm" title={m.title} onClick={() => setV((current) => ({ ...current, measure: m.id, title: current.title || m.title }))}>
               {m.reference_no}
             </button>
           ))}
@@ -201,7 +201,7 @@ function ItemForm({ sec, item, used, measures, parentOptions, onSave, onCancel, 
         {v.birthday_video && (
           <span className="row">
             <span className="field-hint">Video uploaded.</span>
-            <button type="button" className="btn ghost sm" onClick={() => setV({ ...v, birthday_video: '' })}>Remove video</button>
+            <button type="button" className="btn ghost sm" onClick={() => setV((current) => ({ ...current, birthday_video: '' }))}>Remove video</button>
           </span>
         )}
       </label>
@@ -323,7 +323,7 @@ export default function AgendaBuilder({ session }) {
         source: v.source || null,
         title: v.title || null,
         measure: v.measure || null,
-        subitems: v.subitems || '[]',
+        subitems: JSON.stringify(v.subitems || []),
         birthday_video: v.birthday_video || null,
       };
       if (id) return api.update('lt_agenda_items', id, body);
