@@ -297,6 +297,7 @@ export default function AgendaBuilder({ session }) {
     commit(nextTree);
   };
   const save = useMutation({
+    scope: { id: `agenda-order-${sid}` },
     onSuccess: () => { setDlg(null); refresh(); },
     mutationFn: async ({ id, section, v }) => {
       const body = {
