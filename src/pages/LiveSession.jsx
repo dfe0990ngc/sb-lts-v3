@@ -89,7 +89,14 @@ export default function LiveSession() {
 
   const ses = s.data?.data;
   const rows = att.data?.data || [];
-  const items = flattenAgendaTree(buildAgendaTree(agenda.data?.data || []));
+  const agendaTree = buildAgendaTree(agenda.data?.data || []);
+  const items = flattenAgendaTree(agendaTree);
+  const itemDepths = new Map();
+  const setItemDepths = (nodes, depth = 0) => nodes.forEach((node) => {
+    itemDepths.set(node.id, depth);
+    setItemDepths(node.children || [], depth + 1);
+  });
+  setItemDepths(agendaTree);
   const ms = measures.data?.data || [];
   const all = members.data?.data || [];
 
@@ -614,8 +621,9 @@ export default function LiveSession() {
               const sc = secOf(i.section);
               const on = cur?.id === i.id;
               const isDone = i.result !== 'pending';
+              const depth = itemDepths.get(i.id) || 0;
               return (
-                <li key={i.id}>
+                <li key={i.id} aria-level={depth + 1} className={depth ? 'agenda-live-child' : undefined} style={depth ? { marginLeft: depth * 18 } : undefined}>
                   <button type="button" className={on ? 'on' : ''} aria-current={on ? 'step' : undefined} onClick={() => setFocus(i.id)}>
                     <span className={`st ${isDone ? 'ok' : ''}`}>
                       {isDone ? <Check size={13} /> : on ? <CircleDot size={13} /> : <Circle size={13} />}

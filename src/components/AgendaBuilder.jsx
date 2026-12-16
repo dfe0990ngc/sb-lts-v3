@@ -99,13 +99,14 @@ const Row = memo(function Row({ item, n, index, level, siblings, m, measures, ca
   );
 });
 
-function ItemForm({ sec, item, used, onSave, onCancel, busy, error }) {
+function ItemForm({ sec, item, used, measures, parentOptions, onSave, onCancel, busy, error }) {
   const [v, setV] = useState({
     ref_no: item?.ref_no || '',
     source: item?.source || '',
     title: item?.title || '',
     measure: rid(item?.measure) || '',
     birthday_video: rid(item?.birthday_video) || '',
+    parent_item: rid(item?.parent_item) || '',
   });
   const [formError, setFormError] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -150,6 +151,15 @@ function ItemForm({ sec, item, used, onSave, onCancel, busy, error }) {
           <span className="field-hint">Linking a measure lets Live Mode record readings, votes, and status updates automatically.</span>
         </label>
       )}
+      <label className="span2">
+        Parent agenda item (optional)
+        <select value={v.parent_item} onChange={set('parent_item')}>
+          <option value="">Top-level item</option>
+          {parentOptions.map((parent) => (
+            <option key={parent.id} value={parent.id}>{itemText(parent, measures.get(rid(parent.measure)))}</option>
+          ))}
+        </select>
+      </label>
       {(sug.data || []).length > 0 && (
         <div className="sugg span2">
           <span className="muted small">Ready for this section:</span>
@@ -276,6 +286,7 @@ export default function AgendaBuilder({ session }) {
     mutationFn: async ({ id, section, v }) => {
       const body = {
         section,
+        parent_item: v.parent_item || null,
         ref_no: v.ref_no || null,
         source: v.source || null,
         title: v.title || null,
@@ -397,6 +408,12 @@ export default function AgendaBuilder({ session }) {
             sec={secOf(dlg.section)}
             item={dlg.item}
             used={used}
+            measures={measures}
+            parentOptions={ordered.filter((candidate) => (
+              candidate.section === dlg.section
+              && candidate.id !== dlg.item?.id
+              && !findNode(dlg.item ? [dlg.item] : [], candidate.id)
+            ))}
             busy={save.isPending}
             error={save.error}
             onCancel={() => setDlg(null)}

@@ -168,6 +168,7 @@ dialog.form-lg{width:min(760px,94vw)}
 .live-grid{display:grid;grid-template-columns:minmax(310px,390px) minmax(0,1fr);gap:18px;align-items:start;flex:1}
 .live-grid>div>.card,.live-list{margin-bottom:0;box-shadow: none;border: none;}
 .live-items{list-style:none;margin:0;padding:0;display:grid;gap:3px;max-height:calc(100dvh - 250px);overflow:auto}
+.live-items .agenda-live-child{border-left:2px solid var(--line);padding-left:6px}
 .live-items button{display:flex;align-items:flex-start;gap:9px;width:100%;text-align:left;padding:10px 11px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
 .live-items button:hover{background:var(--soft)}.live-items button.on{background:var(--tint);box-shadow:inset 3px 0 var(--green);font-weight:600}.live-items .st{color:var(--faint);padding-top:2px;flex:0 0 auto}.live-items .st.ok{color:#2f855a}
 .res-chip{margin-left:auto;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:700;background:var(--soft);color:var(--muted);text-transform:capitalize;white-space:nowrap}
