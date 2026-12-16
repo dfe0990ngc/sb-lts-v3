@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -210,6 +210,8 @@ export default function AgendaBuilder({ session }) {
   const [dlg, setDlg] = useState(null);
   const [del, setDel] = useState(null);
   const [msg, setMsg] = useState('');
+  const persistError = useRef('');
+  const orderMutationKey = ['agenda-order', sid];
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const refresh = () => ['crud', 'live', 'crud-one', 'crud-enrich', 'insight'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
   const measures = useMemo(() => new Map((ms.data || []).map((m) => [m.id, m])), [ms.data]);
@@ -219,11 +221,24 @@ export default function AgendaBuilder({ session }) {
   const extra = useMemo(() => tree.filter((i) => !SECTIONS.some((s) => s.key === i.section)), [tree]);
 
   const persist = useMutation({
-    onMutate: ({ next }) => { qc.setQueryData(key, { data: next }); setMsg('Saving…'); },
+    mutationKey: orderMutationKey,
+    scope: { id: `agenda-order-${sid}` },
+    onMutate: async ({ next }) => {
+      await qc.cancelQueries({ queryKey: key, exact: true });
+      qc.setQueryData(key, { data: next });
+      setMsg('Saving…');
+    },
     mutationFn: async ({ updates }) => Promise.all(updates.map(({ id, order_no, parent_item }) => api.update('lt_agenda_items', id, { order_no, parent_item: parent_item || null }))),
-    onSuccess: () => setMsg('Order saved.'),
-    onError: (e) => setMsg(`Could not save: ${e.message}`),
-    onSettled: refresh,
+    onSuccess: () => { if (!persistError.current) setMsg('Order saved.'); },
+    onError: (e) => { persistError.current = e.message; setMsg(`Could not save: ${e.message}`); },
+    onSettled: async () => {
+      if (qc.isMutating({ mutationKey: orderMutationKey }) === 1 && persistError.current) {
+        const error = persistError.current;
+        persistError.current = '';
+        await qc.invalidateQueries({ queryKey: key, exact: true });
+        setMsg(`Could not save: ${error}`);
+      }
+    },
   });
   const commit = (nextTree) => {
     const old = new Map((items.data || []).map((item) => [item.id, item]));
