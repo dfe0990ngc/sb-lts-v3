@@ -157,7 +157,7 @@ function ItemForm({ sec, item, used, measures, parentOptions, onSave, onCancel, 
           <span className="field-hint">Linking a measure lets Live Mode record readings, votes, and status updates automatically.</span>
         </label>
       )}
-      <label className="span2">
+      <label className="span2" style={{ display: 'none' }}>
         Parent agenda item (optional)
         <select value={v.parent_item} onChange={set('parent_item')}>
           <option value="">Top-level item</option>
@@ -181,9 +181,9 @@ function ItemForm({ sec, item, used, measures, parentOptions, onSave, onCancel, 
       <label className="span2">
         {sec.multi ? 'Agenda item text / endorsement details' : 'Text shown on the Notice of Session'}
         {sec.multi && !v.measure && ' *'}
-        <textarea rows={4} required={sec.multi && !v.measure} value={v.title} placeholder={sec.multi ? 'e.g. Endorsement received … and dated … from …, re: …' : sec.label} onChange={set('title')} />
+        <textarea rows={5} required={sec.multi && !v.measure} value={v.title} placeholder={sec.multi ? 'e.g. Endorsement received … and dated … from …, re: …' : sec.label} onChange={set('title')} />
       </label>
-      {sec.multi && (
+      {/* {sec.multi && (
         <label className="span2">
           Nested list (optional)
           <textarea
@@ -194,7 +194,7 @@ function ItemForm({ sec, item, used, measures, parentOptions, onSave, onCancel, 
           />
           <span className="field-hint">Use “1.” for numbered items or “a)” / “(a)” for alphabetic items. Indent each nested level by two spaces.</span>
         </label>
-      )}
+      )} */}
       <label className="span2">
         Optional birthday video (loops during live session)
         <input type="file" accept="video/*" onChange={uploadVideo} />
