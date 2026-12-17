@@ -392,7 +392,7 @@ export default function CrudPage({ cfg, parent }) {
         header: 'Actions',
         enableSorting: false,
         cell: ({ row }) => (
-          <span className="row" style={{ margin: 0 }}>
+          <span className="row crud-row-actions" style={{ margin: 0 }}>
             {isMovement && canU && !row.original.date_received && (
               <button className="link" disabled={markReceived.isPending} onClick={() => markReceived.mutate(row.original)}>
                 <Check size={13} style={{ verticalAlign: 'text-bottom' }} /> Mark received
@@ -466,7 +466,7 @@ export default function CrudPage({ cfg, parent }) {
                 {table.getHeaderGroups().map((g) => (
                   <tr key={g.id}>
                     {g.headers.map((h) => (
-                      <th key={h.id} aria-sort={{ asc: 'ascending', desc: 'descending' }[h.column.getIsSorted()] || 'none'}>
+                      <th key={h.id} className={h.column.id === '_a' ? 'crud-actions-col' : undefined} aria-sort={{ asc: 'ascending', desc: 'descending' }[h.column.getIsSorted()] || 'none'}>
                         {h.column.getCanSort() ? (
                           <button className="link" onClick={h.column.getToggleSortingHandler()}>
                             {flexRender(h.column.columnDef.header, h.getContext())}
@@ -482,7 +482,7 @@ export default function CrudPage({ cfg, parent }) {
                 {table.getRowModel().rows.map((r) => (
                   <tr key={r.id}>
                     {r.getVisibleCells().map((c) => (
-                      <td key={c.id} data-label={c.column.columnDef.header}>
+                      <td key={c.id} className={c.column.id === '_a' ? 'crud-actions-col' : undefined} data-label={c.column.columnDef.header}>
                         {flexRender(c.column.columnDef.cell ?? ((x) => { const val = x.getValue(); return val === '' || val == null ? '—' : val; }), c.getContext())}
                       </td>
                     ))}
