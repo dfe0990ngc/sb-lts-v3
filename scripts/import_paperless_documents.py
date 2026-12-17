@@ -50,10 +50,6 @@ def normalize(value):
     return "".join(char.lower() if char.isalnum() else " " for char in text).split()
 
 
-def normalized_text(value):
-    return " ".join(normalize(value))
-
-
 def compact(value):
     return "".join(normalize(value))
 
@@ -115,7 +111,6 @@ class Importer:
         self.directus_headers = {
             "Authorization": f"Bearer {self.directus_token}",
         }
-        self.members = None
         self.document_types = {}
         self.custom_field_names = None
 
@@ -259,34 +254,6 @@ class Importer:
                 return document[snake_name]
         return None
 
-    def load_members(self):
-        if self.members is not None:
-            return
-        rows = self.directus_request(
-            "GET",
-            "/items/lt_members",
-            params={"fields": "id,full_name", "limit": -1},
-        )
-        self.members = rows if isinstance(rows, list) else []
-
-    def find_author_id(self, author_name):
-        if not author_name:
-            return None
-        self.load_members()
-        target = normalized_text(author_name)
-        if not target:
-            return None
-
-        for member in self.members:
-            if normalized_text(member.get("full_name")) == target:
-                return member["id"]
-
-        for member in self.members:
-            member_name = normalized_text(member.get("full_name"))
-            if target in member_name or member_name in target:
-                return member["id"]
-        return None
-
     def download_pdf(self, document_id):
         response = self.session.get(
             urljoin(self.paperless_url, f"/api/documents/{document_id}/download/"),
@@ -398,7 +365,8 @@ class Importer:
                     )
                     if isinstance(author_name, dict):
                         author_name = author_name.get("name") or author_name.get("title")
-                    author_id = self.find_author_id(author_name)
+                    if author_name is not None:
+                        author_name = str(author_name).strip() or None
 
                     type_value = self.get_paperless_field(
                         document,
@@ -426,6 +394,7 @@ class Importer:
                         "version_no": 1,
                         "is_current": True,
                         "document_date": created,
+                        "document_author": author_name,
                         "extracted_text": str(content or ""),
                         "file": file_id,
                         "measure": None,
@@ -434,8 +403,6 @@ class Importer:
                         "barangay_submission": None,
                         "ngo_application": None,
                     }
-                    if author_id:
-                        payload["author"] = author_id
 
                     created_document = self.create_document(payload)
                     directus_id = (
