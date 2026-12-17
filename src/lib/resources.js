@@ -86,7 +86,7 @@ export const DOC = {
     rel('ngo_application', 'NGO application', 'lt_ngo_applications', 'ngo_name', { list: false }),
     sel('status', 'Status', ['draft', 'final'], { default: 'draft' }),
     { key: 'document_date', label: 'Document date', type: 'date' },
-    { key: 'physical_location', label: 'Physical location', hint: 'Cabinet, folder, or shelf reference', list: false, full: true },
+    { key: 'physical_location', label: 'Physical location', hint: 'Cabinet, folder, or shelf reference', list: false },
     { key: 'file', label: 'PDF file', hint: 'Uploading a new PDF automatically archives the previous version', type: 'file', full: true },
   ],
 };
