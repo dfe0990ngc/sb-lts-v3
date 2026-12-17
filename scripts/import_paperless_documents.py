@@ -493,7 +493,7 @@ def main():
     args.paperless_url = args.paperless_url or os.environ.get("PAPERLESS_URL", "http://localhost:8010")
     args.paperless_token = args.paperless_token or os.environ.get("PAPERLESS_API_TOKEN")
     args.directus_token = args.directus_token or os.environ.get("DIRECTUS_TOKEN")
-    args.directus_url = args.directus_url or os.environ.get("DIRECTUS_URL", "http://localhost:8055")
+    args.directus_url = args.directus_url or os.environ.get("DIRECTUS_URL", "http://localhost:8058")
     if args.tag_id == 0:
         args.tag_id = int(os.environ.get("PAPERLESS_TAG_ID", "0") or "0")
     if "REMOVE_TAG_ON_SUCCESS" in os.environ:
