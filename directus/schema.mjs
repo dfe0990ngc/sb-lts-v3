@@ -217,6 +217,7 @@ const COLLECTIONS = [
       bool('is_current', true),
       dt('document_date', 'date'),
       str('physical_location', { max: 500 }),
+      str('document_author'),
       m2o('file', { interface: 'file' }),
       txt('extracted_text'),
       m2o('measure'),

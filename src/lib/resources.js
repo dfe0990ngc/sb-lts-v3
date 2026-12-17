@@ -41,7 +41,7 @@ export const DOC = {
   collection: 'lt_documents',
   sort: '-document_date',
   fileField: 'file',
-  searchFields: ['title', 'extracted_text', 'doc_type', 'physical_location', 'author.full_name', 'measure.reference_no', 'measure.title'],
+  searchFields: ['title', 'extracted_text', 'doc_type', 'document_author', 'physical_location', 'author.full_name', 'measure.reference_no', 'measure.title'],
   roles: { view: ALL, create: S, update: S, delete: S },
   onFile: async (file) => ({ extracted_text: await pdfText(file) }),
   beforeSave: async (b, old, user) => {
@@ -79,6 +79,7 @@ export const DOC = {
     sel('confidentiality', 'Access level', ['public', 'internal', 'restricted'], { default: 'internal' }),
     rel('measure', 'Measure', 'lt_measures', 'reference_no'),
     rel('author', 'Author', 'lt_members', 'full_name', { list: false, hint: 'For archived or uploaded measures' }),
+    { key: 'document_author', label: 'Document author', list: false },
     rel('session', 'Session', 'lt_sessions', 'session_no', { list: false }),
     rel('committee', 'Committee', 'lt_committees', 'name', { list: false }),
     rel('barangay_submission', 'Barangay submission', 'lt_barangay_submissions', 'title', { list: false }),
