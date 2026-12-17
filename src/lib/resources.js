@@ -46,6 +46,11 @@ export const DOC = {
   onFile: async (file) => ({ extracted_text: await pdfText(file) }),
   beforeSave: async (b, old, user) => {
     const m = { ...old, ...b };
+    const authorId = typeof m.author === 'object' ? m.author?.id : m.author;
+    if (authorId) {
+      const author = await api.item('lt_members', authorId, { fields: 'id,full_name' });
+      b.document_author = author.data.full_name;
+    }
     if (!m.measure && m.confidentiality === 'public') b.confidentiality = 'internal'; // only measure attachments are public
     if (m.measure) b.confidentiality = 'public';
     if (!old) b.version_no = 1;
