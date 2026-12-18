@@ -77,7 +77,7 @@ services:
       DEV_USER_PASSWORD: "${DEV_USER_PASSWORD:-demo123456}"
       FRONTEND_DIR: "/directus/frontend"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8058/server/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8055/server/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 5
