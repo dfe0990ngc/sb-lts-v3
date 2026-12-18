@@ -64,7 +64,7 @@ python scripts/import_paperless_documents.py --dry-run
 python scripts/import_paperless_documents.py
 ```
 
-The default `.env` settings process `PAPERLESS_TAG_ID=138` and remove that tag after a successful import. The script maps:
+The default `.env` settings process `PAPERLESS_TAG_ID=452` and remove that tag after a successful import. The script maps:
 
 - `created` to `document_date`
 - `content` to `extracted_text`
