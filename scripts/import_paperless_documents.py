@@ -304,7 +304,17 @@ class Importer:
     def remove_paperless_tag(self, document_id, tags):
         if self.dry_run:
             return
-        remaining = [tag for tag in tags if str(tag) != str(self.tag_id)]
+
+        def tag_id(tag):
+            if isinstance(tag, dict):
+                return tag.get("id")
+            return tag
+
+        remaining = [
+            tag_id(tag)
+            for tag in tags
+            if str(tag_id(tag)) != str(self.tag_id)
+        ]
         response = self.session.patch(
             urljoin(self.paperless_url, f"/api/documents/{document_id}/"),
             headers=self.paperless_headers,
@@ -471,7 +481,7 @@ def build_parser():
     )
     parser.add_argument("--paperless-url")
     parser.add_argument("--paperless-token", default=os.environ.get("PAPERLESS_API_TOKEN"))
-    parser.add_argument("--tag-id", type=int, default=0)
+    parser.add_argument("--tag-id", type=int, default=452)
     parser.add_argument("--directus-url")
     parser.add_argument("--directus-token", default=os.environ.get("DIRECTUS_TOKEN"))
     parser.add_argument("--remove-tag", action=argparse.BooleanOptionalAction,
@@ -494,8 +504,8 @@ def main():
     args.paperless_token = args.paperless_token or os.environ.get("PAPERLESS_API_TOKEN")
     args.directus_token = args.directus_token or os.environ.get("DIRECTUS_TOKEN")
     args.directus_url = args.directus_url or os.environ.get("DIRECTUS_URL", "http://localhost:8058")
-    if args.tag_id == 0:
-        args.tag_id = int(os.environ.get("PAPERLESS_TAG_ID", "0") or "0")
+    if args.tag_id == 452:
+        args.tag_id = int(os.environ.get("PAPERLESS_TAG_ID", "452") or "452")
     if "REMOVE_TAG_ON_SUCCESS" in os.environ:
         args.remove_tag = env_bool("REMOVE_TAG_ON_SUCCESS", args.remove_tag)
 
