@@ -32,7 +32,13 @@ export const letterOf = (s) => `${String.fromCharCode(97 + TOP.indexOf(s.group |
 export const tag = (s) => (s.group ? s.num : letterOf(s)); // "a)" … or "2.1" inside the Calendar of Business
 export const sortItems = (l) => [...l].sort((a, b) => order(a.section) - order(b.section) || a.order_no - b.order_no);
 export const rid = (x) => x?.id ?? x;
-export const itemText = (i, m) => (m ? `${m.reference_no} — ${m.title}` : [i.ref_no, i.source, i.title].filter(Boolean).join(' ') || secOf(i.section).label);
+export const itemText = (i, m) => {
+  const own = String(i.title || '').trim();
+  const ownText = [i.ref_no, i.source, own].filter(Boolean).join(' ');
+  if (own) return ownText;
+  if (m) return `${m.reference_no} — ${m.title}`;
+  return ownText || secOf(i.section).label;
+};
 
 export function buildAgendaTree(items) {
   const sorted = sortItems(items);
