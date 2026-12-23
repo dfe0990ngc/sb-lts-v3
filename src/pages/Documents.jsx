@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, FolderOpen, Tag, List, ChevronDown, ChevronRight, Calendar, User, ExternalLink, FileText } from 'lucide-react';
+import { Plus, Search, Calendar, User, ExternalLink, FileText, FolderOpen } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { Dialog, ErrorMsg, Loading, PageHeading, fmt } from '../components/ui';
@@ -183,31 +183,11 @@ export default function Documents() {
   const [docTab, setDocTab] = useState('preview');
   const [ver, setVer] = useState(null);
   const [up, setUp] = useState(false);
-  const [folderYear, setFolderYear] = useState(null);
-  const [folderMonth, setFolderMonth] = useState(null);
-  const [expandedYears, setExpandedYears] = useState(new Set([new Date().getFullYear()]));
-
-  const toggleExpandYear = (e, y) => {
-    e.stopPropagation();
-    setExpandedYears(prev => {
-      const next = new Set(prev);
-      if (next.has(y)) next.delete(y);
-      else next.add(y);
-      return next;
-    });
-  };
-
+  
   const baseFilter = useMemo(() => ({
     ...(type && { doc_type: { _eq: type } }),
     ...(access && { confidentiality: { _eq: access } }),
-    ...(folderYear && {
-      document_date: {
-        _between: folderMonth
-          ? [`${folderYear}-${String(folderMonth).padStart(2, '0')}-01`, `${folderYear}-${String(folderMonth).padStart(2, '0')}-28`]
-          : [`${folderYear}-01-01`, `${folderYear}-12-31`]
-      }
-    })
-  }), [type, access, folderYear, folderMonth]);
+  }), [type, access]);
 
   const filter = useMemo(() => buildDirectusSearchFilter(dq, DOC.searchFields, baseFilter), [dq, baseFilter]);
 
@@ -228,87 +208,11 @@ export default function Documents() {
   const versions = useQuery({ queryKey: ['versions', doc?.id], enabled: !!doc, queryFn: () => api.items('lt_document_versions', { filter: { document: { _eq: doc.id } }, sort: '-version_no' }), select: (r) => r.data });
   const mv = useMemo(() => (doc ? { key: 'document', id: doc.id, defaults: doc.measure ? { measure: doc.measure } : undefined } : null), [doc?.id, doc?.measure]);
 
-  // Extract years from loaded data or default recent years
-  const years = useMemo(() => {
-    const ys = new Set([2026, 2025, 2024, 2023, 2022]);
-    data.forEach((d) => {
-      if (d.document_date) {
-        const y = new Date(d.document_date).getFullYear();
-        if (!isNaN(y)) ys.add(y);
-      }
-    });
-    return Array.from(ys).sort((a, b) => b - a);
-  }, [data]);
-
-  const monthName = (m) => new Date(2000, m - 1).toLocaleString('default', { month: 'long' });
-
   const close = () => { setOpenId(null); setVer(null); setDocTab('preview'); };
-
-  const currentFolderPath = folderYear
-    ? (folderMonth ? `${folderYear} / ${monthName(folderMonth)}` : `${folderYear}`)
-    : 'All folders';
 
   return (
     <>
-      <div className="documents-layout-wrapper">
-        {/* Left Sidebar: Folders */}
-        <aside className="documents-sidebar" aria-label="Folders sidebar">
-          <div className="sidebar-header">
-            <span className="sidebar-title">FOLDERS</span>
-          </div>
-          <div className="sidebar-nav">
-            <button
-              className={`sidebar-item ${!folderYear && !folderMonth ? 'active' : ''}`}
-              onClick={() => { setFolderYear(null); setFolderMonth(null); setPage(1); }}
-            >
-              <span className="sidebar-label"><FolderOpen size={16} /> All folders</span>
-              <span className="sidebar-badge">{total}</span>
-            </button>
-
-            {years.map((y) => {
-              const isExpanded = expandedYears.has(y);
-              return (
-                <div key={y} className="sidebar-folder-group">
-                  <div
-                    className={`sidebar-item ${folderYear === y && folderMonth === null ? 'active' : ''}`}
-                    onClick={() => {
-                      setFolderYear(y);
-                      setFolderMonth(null);
-                      setPage(1);
-                    }}
-                  >
-                    <span className="sidebar-label">
-                      <FolderOpen size={16} /> {y}
-                    </span>
-                    <button className="expand-btn" onClick={(e) => toggleExpandYear(e, y)}>
-                      {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                    </button>
-                  </div>
-
-                  {isExpanded && (
-                    <div className="sidebar-subfolders">
-                      {[12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((m) => {
-                        const mName = monthName(m);
-                        return (
-                          <button
-                            key={m}
-                            className={`sidebar-subitem ${folderYear === y && folderMonth === m ? 'active' : ''}`}
-                            onClick={() => { setFolderYear(y); setFolderMonth(m); setPage(1); }}
-                          >
-                            <span className="sidebar-label">{mName}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </aside>
-
-        {/* Right Main Content */}
-        <main className="documents-main">
+      <main className="documents-main">
           <PageHeading eyebrow={['Workspace', 'Documents']} title="Document library" desc="Search titles and the text inside PDFs. Every file is stored once and linked to its measure, session or committee.">
             {staff && <button className="btn" onClick={() => setUp(true)}><Plus size={16} /> Upload</button>}
           </PageHeading>
@@ -336,32 +240,10 @@ export default function Documents() {
             </div>
           </div>
 
-          {/* Type Pills */}
-          <div className="doc-type-pills">
-            <button
-              className={`type-pill ${type === '' ? 'active' : ''}`}
-              onClick={() => { setType(''); setPage(1); }}
-            >
-              All types
-            </button>
-            {TYPES.map((t) => (
-              <button
-                key={t}
-                className={`type-pill ${type === t ? 'active' : ''}`}
-                onClick={() => { setType(t); setPage(1); }}
-              >
-                {nice(t)}
-              </button>
-            ))}
-          </div>
-
-          {/* Results Info & Breadcrumb */}
+          {/* Results Info */}
           <div className="doc-results-header">
             <div className="doc-count-info">
               <strong>{total.toLocaleString()}</strong> records · page {page} of {Math.max(1, Math.ceil(total / size))}
-            </div>
-            <div className="doc-breadcrumb">
-              <FolderOpen size={14} /> {currentFolderPath}
             </div>
           </div>
 
@@ -375,7 +257,6 @@ export default function Documents() {
 
           <Pagination page={page} size={size} total={total} onPage={setPage} onSize={(n) => { setSize(n); setPage(1); }} />
         </main>
-      </div>
 
       <Dialog
         wide
