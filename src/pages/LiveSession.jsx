@@ -175,6 +175,39 @@ export default function LiveSession() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, [projected]);
 
+  // Keyboard shortcuts for live session navigation and actions
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      // Ignore if user is typing in an input, textarea, or select
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        if (idx < items.length - 1) {
+          e.preventDefault();
+          setFocus(items[idx + 1].id);
+        }
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        if (idx > 0) {
+          e.preventDefault();
+          setFocus(items[idx - 1].id);
+        }
+      } else if (e.key === 'v' || e.key === 'V') {
+        if (m) {
+          e.preventDefault();
+          setVotes((v) => !v);
+        }
+      } else if (e.key === 'a' || e.key === 'A') {
+        e.preventDefault();
+        setShowAtt((v) => !v);
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleFullscreen();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [idx, items, m, projected]);
+
   const toggleFullscreen = async () => {
     setFsNote('');
     try {

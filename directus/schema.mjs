@@ -226,6 +226,7 @@ const COLLECTIONS = [
       m2o('committee'),
       m2o('barangay_submission'),
       m2o('ngo_application'),
+      str('tags', { max: 500 }),
     ],
   },
   {

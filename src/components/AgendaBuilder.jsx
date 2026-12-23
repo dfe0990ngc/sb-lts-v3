@@ -4,7 +4,7 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, pointerWithin
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, CornerUpLeft, FileText, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, CornerUpLeft, FileText, GripVertical, Pencil, Plus, Trash2, Zap, Monitor, Smartphone, MousePointer, Keyboard, ChevronDown, ChevronUp } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { STATUS, isStaff } from '../lib/workflow';
@@ -61,14 +61,15 @@ function agendaCollisionDetection(args) {
   return closestCenter(args);
 }
 
-const Row = memo(function Row({ item, n, index, level, siblings, m, measures, canEdit, onMove, onEdit, onRemove, onUnnest }) {
+const Row = memo(function Row({ item, n, index, level, siblings, m, measures, canEdit, onMove, onEdit, onRemove, onUnnest, isLiveMode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: !canEdit });
   const { setNodeRef: setNestRef, isOver } = useDroppable({ id: `nest:${item.id}` });
   const label = itemText(item, m);
+  const isActive = isLiveMode && m && (item.result === 'pending');
   return (
-    <li ref={setNodeRef} className="agenda-node" style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.6 : 1 }}>
+    <li ref={setNodeRef} className={`agenda-node${isActive ? ' live-active' : ''}`} style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.6 : 1 }}>
       <div ref={setNestRef} className={`arow agenda-nest-target${isOver ? ' is-over' : ''}`} role="group" aria-label={`Agenda item drop target: ${label}`} title={`Drop a dragged item here to nest it under ${label}`}>
-        {canEdit && <button type="button" className="drag" aria-label={`Drag to reorder: ${label.slice(0, 60)}`} {...attributes} {...listeners}><GripVertical size={16} /></button>}
+        {canEdit && <button type="button" className="drag" aria-label={`Drag to reorder: ${label.slice(0, 60)}`} {...attributes} {...listeners}><GripVertical size={18} /></button>}
         {(n || level > 0) && <span className="arow-n">{level === 0 ? `${n}.` : level % 2 ? `${String.fromCharCode(97 + (index % 26))}.` : `${index + 1}.`}</span>}
         <div className="grow">
           {m ? <Link to={`/measures/${m.id}`}>{label}</Link> : label} {m && <StatusBadge code={m.status} />}{' '}
@@ -76,14 +77,15 @@ const Row = memo(function Row({ item, n, index, level, siblings, m, measures, ca
           {subitemsOf(item).length > 0 && <span className="badge">Nested list</span>}
           {item.children?.length > 0 && <span className="badge">Parent · {item.children.length}</span>}
           {item.birthday_video && <span className="badge">Looped birthday video</span>}
+          {isActive && <span className="badge live-dot"><Zap size={12} /> Live</span>}
         </div>
         {canEdit && (
-          <div className="row">
-            {level > 0 && <button type="button" className="icon-btn" aria-label="Move to top level" title="Move to top level" onClick={() => onUnnest(item)}><CornerUpLeft size={15} /></button>}
-            <button type="button" className="icon-btn" disabled={index === 0} aria-label="Move up" onClick={() => onMove(item, -1)}><ArrowUp size={16} /></button>
-            <button type="button" className="icon-btn" disabled={index === siblings.length - 1} aria-label="Move down" onClick={() => onMove(item, 1)}><ArrowDown size={16} /></button>
-            <button type="button" className="icon-btn" aria-label="Edit item" onClick={() => onEdit(item)}><Pencil size={15} /></button>
-            <button type="button" className="icon-btn" aria-label="Remove item" onClick={() => onRemove(item)}><Trash2 size={15} /></button>
+          <div className="row action-buttons">
+            {level > 0 && <button type="button" className="icon-btn touch-target" aria-label="Move to top level" title="Move to top level" onClick={() => onUnnest(item)}><CornerUpLeft size={16} /></button>}
+            <button type="button" className="icon-btn touch-target" disabled={index === 0} aria-label="Move up" onClick={() => onMove(item, -1)}><ArrowUp size={16} /></button>
+            <button type="button" className="icon-btn touch-target" disabled={index === siblings.length - 1} aria-label="Move down" onClick={() => onMove(item, 1)}><ArrowDown size={16} /></button>
+            <button type="button" className="icon-btn touch-target" aria-label="Edit item" onClick={() => onEdit(item)}><Pencil size={15} /></button>
+            <button type="button" className="icon-btn touch-target" aria-label="Remove item" onClick={() => onRemove(item)}><Trash2 size={15} /></button>
           </div>
         )}
       </div>
@@ -91,7 +93,7 @@ const Row = memo(function Row({ item, n, index, level, siblings, m, measures, ca
         <SortableContext items={item.children.map((child) => child.id)} strategy={verticalListSortingStrategy}>
           <ul className="alist agenda-children">
             {item.children.map((child, childIndex) => (
-              <Row key={child.id} item={child} index={childIndex} level={level + 1} siblings={item.children} m={measures.get(rid(child.measure))} measures={measures} canEdit={canEdit} onMove={onMove} onEdit={onEdit} onRemove={onRemove} onUnnest={onUnnest} />
+              <Row key={child.id} item={child} index={childIndex} level={level + 1} siblings={item.children} m={measures.get(rid(child.measure))} measures={measures} canEdit={canEdit} onMove={onMove} onEdit={onEdit} onRemove={onRemove} onUnnest={onUnnest} isLiveMode={isLiveMode} />
             ))}
           </ul>
         </SortableContext>
@@ -99,6 +101,21 @@ const Row = memo(function Row({ item, n, index, level, siblings, m, measures, ca
     </li>
   );
 });
+
+function CollapsibleSection({ title, children, defaultOpen = true, keyPrefix = '' }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section className="asec collapsible">
+      <button type="button" className="asec-h" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <h3>{title}</h3>
+        <ChevronDown size={18} className={`chevron${!open ? ' closed' : ''}`} />
+      </button>
+      <div className={open ? 'asec-body' : 'asec-body closed'} style={{ overflow: 'hidden', maxHeight: open ? 'none' : '0', transition: 'max-height 0.25s ease' }}>
+        {children}
+      </div>
+    </section>
+  );
+}
 
 function ItemForm({ sec, item, used, measures, parentOptions, onSave, onCancel, busy, error }) {
   const [v, setV] = useState({
@@ -358,28 +375,31 @@ export default function AgendaBuilder({ session }) {
   });
   const used = useMemo(() => new Set(mids), [mids]);
   const published = session.status === 'agenda_published';
+  const isLiveMode = session.status === 'ongoing';
   if (items.isLoading) return <Loading />;
   const missingStd = SECTIONS.some((s) => !s.multi && !byKey[s.key].length);
   let group = null;
   const renderSec = (s) => {
     const list = byKey[s.key];
     const head = s.group ? s.num : letterOf(s);
-    return (
-      <section key={s.key} className={`asec ${s.group ? 'nested' : ''}`} aria-label={s.label}>
-        <div className="asec-h">
-          <h3><span className="ltr">{head}</span> {s.label}</h3>
-          {canEdit && s.multi && <button className="btn ghost sm" onClick={() => setDlg({ section: s.key })}><Plus size={14} /> Add</button>}
-        </div>
+    const content = (
+      <>
         {list.length ? (
           <SortableContext items={list.map((i) => i.id)} strategy={verticalListSortingStrategy}>
             <ul className="alist">
               {list.map((i, n) => (
-                <Row key={i.id} item={i} n={s.multi ? n + 1 : null} index={n} level={0} siblings={list} m={measures.get(rid(i.measure))} measures={measures} canEdit={canEdit} onMove={onMove} onEdit={(it) => setDlg({ section: s.key, item: it })} onRemove={setDel} onUnnest={onUnnest} />
+                <Row key={i.id} item={i} n={s.multi ? n + 1 : null} index={n} level={0} siblings={list} m={measures.get(rid(i.measure))} measures={measures} canEdit={canEdit} onMove={onMove} onEdit={(it) => setDlg({ section: s.key, item: it })} onRemove={setDel} onUnnest={onUnnest} isLiveMode={isLiveMode} />
               ))}
             </ul>
           </SortableContext>
         ) : <p className="muted small asec-empty">{s.multi ? 'No items yet.' : 'Not added yet.'}</p>}
-      </section>
+        {canEdit && s.multi && <button className="btn ghost sm" onClick={() => setDlg({ section: s.key })}><Plus size={14} /> Add</button>}
+      </>
+    );
+    return (
+      <CollapsibleSection key={s.key} title={<><span className="ltr">{head}</span> {s.label}</>} defaultOpen={!s.group}>
+        {content}
+      </CollapsibleSection>
     );
   };
   return (
@@ -387,11 +407,13 @@ export default function AgendaBuilder({ session }) {
       title="Agenda · Order of Business"
       subtitle="Follows the Notice of Session. Drag a row to reorder it, or drop it onto another item's text in the same section to make it a sub-item. Publish so members can prepare."
       actions={(
-        <span className="row">
+        <span className="row" style={{ flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+          {isLiveMode && <span className="badge live-indicator"><Zap size={14} /> Live Session</span>}
           <span className="badge" style={{ '--c': published ? '#2f855a' : '#718096' }}>{published ? 'Published' : secOf(session.status).label}</span>
           <Link className="btn ghost sm" to={`/sessions/${sid}/notice`}><FileText size={14} /> Notice of Session</Link>
           {isStaff(role) && session.status === 'scheduled' && <button className="btn sm" disabled={publish.isPending || !ordered.length} onClick={() => publish.mutate('agenda_published')}>Publish agenda</button>}
           {isStaff(role) && published && <button className="btn ghost sm" disabled={publish.isPending} onClick={() => publish.mutate('scheduled')}>Unpublish</button>}
+          {isStaff(role) && isLiveMode && <Link className="btn primary sm" to={`/sessions/${sid}/live`}><Monitor size={14} /> Go to Live Session</Link>}
         </span>
       )}
     >
@@ -416,16 +438,15 @@ export default function AgendaBuilder({ session }) {
           return out;
         })}
         {extra.length > 0 && (
-          <section className="asec">
-            <h3>Other items</h3>
+          <CollapsibleSection title="Other items" defaultOpen={true}>
             <SortableContext items={extra.map((i) => i.id)} strategy={verticalListSortingStrategy}>
               <ul className="alist">
                 {extra.map((i, n) => (
-                  <Row key={i.id} item={i} n={n + 1} index={n} level={0} siblings={extra} m={measures.get(rid(i.measure))} measures={measures} canEdit={canEdit} onMove={onMove} onEdit={(it) => setDlg({ section: it.section, item: it })} onRemove={setDel} onUnnest={onUnnest} />
+                  <Row key={i.id} item={i} n={n + 1} index={n} level={0} siblings={extra} m={measures.get(rid(i.measure))} measures={measures} canEdit={canEdit} onMove={onMove} onEdit={(it) => setDlg({ section: it.section, item: it })} onRemove={setDel} onUnnest={onUnnest} isLiveMode={isLiveMode} />
                 ))}
               </ul>
             </SortableContext>
-          </section>
+          </CollapsibleSection>
         )}
       </DndContext>
       <p className="muted small" aria-live="polite">{canEdit ? msg || "Drag the handle to reorder. Drop onto an item's text to nest it; use the return arrow to move a child back to the top level." : ''}</p>

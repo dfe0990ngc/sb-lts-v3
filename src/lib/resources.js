@@ -41,7 +41,7 @@ export const DOC = {
   collection: 'lt_documents',
   sort: '-document_date',
   fileField: 'file',
-  searchFields: ['title', 'extracted_text', 'doc_type', 'document_author', 'physical_location', 'author.full_name', 'measure.reference_no', 'measure.title'],
+  searchFields: ['title', 'extracted_text', 'doc_type', 'document_author', 'physical_location', 'tags', 'author.full_name', 'measure.reference_no', 'measure.title'],
   roles: { view: ALL, create: S, update: S, delete: S },
   onFile: async (file) => ({ extracted_text: await pdfText(file) }),
   beforeSave: async (b, old, user) => {
@@ -93,6 +93,7 @@ export const DOC = {
     { key: 'document_date', label: 'Document date', type: 'date' },
     { key: 'physical_location', label: 'Physical location', hint: 'Cabinet, folder, or shelf reference', list: false },
     { key: 'file', label: 'PDF file', hint: 'Uploading a new PDF automatically archives the previous version', type: 'file', full: true, list: false },
+    { key: 'tags', label: 'Tags', hint: 'Comma-separated tags for grouping (e.g. budget, zoning, report)', list: false },
   ],
 };
 
