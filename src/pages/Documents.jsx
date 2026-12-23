@@ -187,7 +187,8 @@ export default function Documents() {
   const [folderMonth, setFolderMonth] = useState(null);
   const [expandedYears, setExpandedYears] = useState(new Set([new Date().getFullYear()]));
 
-  const toggleExpandYear = (y) => {
+  const toggleExpandYear = (e, y) => {
+    e.stopPropagation();
     setExpandedYears(prev => {
       const next = new Set(prev);
       if (next.has(y)) next.delete(y);
@@ -202,7 +203,7 @@ export default function Documents() {
     ...(folderYear && {
       document_date: {
         _between: folderMonth
-          ? [`${folderYear}-${String(folderMonth).padStart(2, '0')}-01`, `${folderYear}-${String(folderMonth).padStart(2, '0')}-31`]
+          ? [`${folderYear}-${String(folderMonth).padStart(2, '0')}-01`, `${folderYear}-${String(folderMonth).padStart(2, '0')}-28`]
           : [`${folderYear}-01-01`, `${folderYear}-12-31`]
       }
     })
@@ -265,7 +266,7 @@ export default function Documents() {
             </button>
 
             {years.map((y) => {
-              const isExpanded = expandedYears.has(y) || folderYear === y;
+              const isExpanded = expandedYears.has(y);
               return (
                 <div key={y} className="sidebar-folder-group">
                   <div
@@ -274,13 +275,14 @@ export default function Documents() {
                       setFolderYear(y);
                       setFolderMonth(null);
                       setPage(1);
-                      toggleExpandYear(y);
                     }}
                   >
                     <span className="sidebar-label">
-                      {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                       <FolderOpen size={16} /> {y}
                     </span>
+                    <button className="expand-btn" onClick={(e) => toggleExpandYear(e, y)}>
+                      {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                    </button>
                   </div>
 
                   {isExpanded && (
