@@ -175,6 +175,11 @@ export default function LiveSession() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, [projected]);
 
+  const idx = cur ? items.indexOf(cur) : -1;
+  const done = items.filter((i) => i.result !== 'pending').length;
+  const sec = cur ? secOf(cur.section) : null;
+  const m = cur && ms.find((x) => x.id === rid(cur.measure));
+
   // Keyboard shortcuts for live session navigation and actions
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -286,11 +291,6 @@ export default function LiveSession() {
   const need = Math.floor(votingMembers.length / 2) + 1;
   const present = votingMembers.filter((m) => ['present', 'late'].includes(attOf.get(m.id))).length;
   const quorum = votingMembers.length > 0 && present >= need;
-
-  const idx = cur ? items.indexOf(cur) : -1;
-  const done = items.filter((i) => i.result !== 'pending').length;
-  const sec = cur ? secOf(cur.section) : null;
-  const m = cur && ms.find((x) => x.id === rid(cur.measure));
 
   const mark = (member, status) => act.mutate(async () => {
     const r = rows.find((a) => rid(a.member) === member);
