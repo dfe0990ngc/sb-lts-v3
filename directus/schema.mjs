@@ -218,6 +218,8 @@ const COLLECTIONS = [
       dt('document_date', 'date'),
       str('physical_location', { max: 500 }),
       str('document_author'),
+      int('paperless_id'),
+      str('paperless_checksum'),
       m2o('file', { interface: 'file' }),
       txt('extracted_text'),
       m2o('measure'),

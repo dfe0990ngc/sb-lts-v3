@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Import tagged Paperless-ngx documents into the SB Legislative Tracking document library.
+Import Paperless-ngx documents into the SB Legislative Tracking document library.
 
 Example:
   python scripts/import_paperless_documents.py
@@ -10,6 +10,7 @@ Requires the `requests` Python package:
 """
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -36,13 +37,6 @@ def load_env_file(path):
         value = value.strip().strip("\"'")
         if key and key not in os.environ:
             os.environ[key] = value
-
-
-def env_bool(name, default=False):
-    value = os.environ.get(name)
-    if value is None:
-        return default
-    return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
 def normalize(value):
@@ -97,8 +91,6 @@ class Importer:
         self.directus_url = args.directus_url.rstrip("/")
         self.paperless_token = args.paperless_token
         self.directus_token = args.directus_token
-        self.tag_id = args.tag_id
-        self.remove_tag = args.remove_tag
         self.state_path = Path(args.state)
         self.dry_run = args.dry_run
         self.page_size = args.page_size
@@ -134,6 +126,8 @@ class Importer:
             raise RuntimeError(f"State file is invalid JSON: {self.state_path}: {exc}") from exc
 
     def save_state(self):
+        if self.dry_run:
+            return
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.state_path.with_suffix(self.state_path.suffix + ".tmp")
         temporary.write_text(json.dumps(self.state, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -171,7 +165,6 @@ class Importer:
             payload = self.paperless_get(
                 "/api/documents/",
                 params={
-                    "tags__id": self.tag_id,
                     "ordering": "id",
                     "page": page,
                     "page_size": self.page_size,
@@ -184,6 +177,27 @@ class Importer:
             if not payload.get("next"):
                 break
             page += 1
+
+    def list_directus_documents(self):
+        documents = []
+        offset = 0
+        page_size = 500
+        while True:
+            page = self.directus_request(
+                "GET",
+                "/items/lt_documents",
+                params={
+                    "fields": "id,paperless_id,title,doc_type,document_date",
+                    "limit": page_size,
+                    "offset": offset,
+                },
+            )
+            if not isinstance(page, list):
+                raise RuntimeError("Directus returned an invalid lt_documents listing")
+            documents.extend(page)
+            if len(page) < page_size:
+                return documents
+            offset += page_size
 
     def fetch_document_detail(self, document_id):
         return self.paperless_get(f"/api/documents/{document_id}/")
@@ -301,147 +315,157 @@ class Importer:
             return "DRY-RUN-DOCUMENT-ID"
         return self.directus_request("POST", "/items/lt_documents", json=payload)
 
-    def remove_paperless_tag(self, document_id, tags):
-        if self.dry_run:
-            return
-
-        def tag_id(tag):
-            if isinstance(tag, dict):
-                return tag.get("id")
-            return tag
-
-        remaining = [
-            tag_id(tag)
-            for tag in tags
-            if str(tag_id(tag)) != str(self.tag_id)
-        ]
-        response = self.session.patch(
-            urljoin(self.paperless_url, f"/api/documents/{document_id}/"),
-            headers=self.paperless_headers,
-            json={"tags": remaining},
-            timeout=60,
-        )
-        response.raise_for_status()
-
-    def print_progress(self, completed, total, successes, failures):
+    def print_progress(self, completed, total, successes, skipped, failures):
         print(
             f"\r{progress_bar(completed, total)} "
-            f"{completed}/{total} processed | {successes} imported | {failures} failed",
+            f"{completed}/{total} checked | {successes} imported | "
+            f"{skipped} already present/ignored | {failures} failed",
             end="",
             flush=True,
         )
 
     def run(self):
-        print(f"Tag to process: {self.tag_id}")
+        print("Importing all Paperless-ngx documents")
         print(f"Paperless: {self.paperless_url}")
         print(f"Directus: {self.directus_url}")
-        print(f"Remove tag on success: {'yes' if self.remove_tag else 'no'}")
         print(f"Dry run: {'yes' if self.dry_run else 'no'}")
         print(f"Resume state: {self.state_path}")
 
         document_list = list(self.list_documents())
+        directus_documents = self.list_directus_documents()
+        directus_by_paperless_id = {}
+        directus_by_signature = {}
+        for item in directus_documents:
+            paperless_id = item.get("paperless_id")
+            if paperless_id is not None:
+                directus_by_paperless_id[str(paperless_id)] = item
+            existing_type = map_document_type(item.get("doc_type"))
+            signature = (
+                " ".join(normalize(item.get("title"))),
+                existing_type,
+                parse_created_date(item.get("document_date")) or "",
+            )
+            directus_by_signature.setdefault(signature, item)
+
         total = len(document_list)
         self.state["total"] = total
         self.save_state()
-        successes = self.state["success"]
-        failures = self.state["failed"]
+        successes = 0
+        skipped = 0
+        failures = 0
 
         for index, summary in enumerate(document_list, start=1):
             document_id = str(summary["id"])
             record = self.state["processed"].get(document_id)
-
-            if record and record.get("completed"):
-                if record.get("directus_id") and not self.dry_run:
-                    successes = max(successes, sum(
-                        1 for item in self.state["processed"].values()
-                        if item.get("completed")
-                    ))
-                self.print_progress(index, total, successes, failures)
-                continue
-
             try:
                 document = self.fetch_document_detail(document_id)
+                title = str(
+                    document.get("title")
+                    or summary.get("title")
+                    or f"Paperless Document {document_id}"
+                ).strip()
+                created = parse_created_date(document.get("created") or summary.get("created"))
+                content = document.get("content") or ""
 
-                if record and record.get("directus_id"):
-                    directus_id = record["directus_id"]
+                author_name = self.get_paperless_field(
+                    document,
+                    ["document_author", "Document Author", "author", "correspondent"],
+                )
+                if isinstance(author_name, dict):
+                    author_name = author_name.get("name") or author_name.get("title")
+                if author_name is not None:
+                    author_name = str(author_name).strip() or None
+
+                type_value = self.get_paperless_field(
+                    document,
+                    ["document_type", "Document Type", "type"],
+                )
+                if isinstance(type_value, dict):
+                    type_value = type_value.get("name") or type_value.get("title")
+                elif str(type_value or "").strip().isdigit():
+                    type_value = self.get_document_type_name(
+                        {"document_type": int(type_value)}
+                    )
                 else:
-                    title = str(document.get("title") or summary.get("title") or f"Paperless Document {document_id}").strip()
-                    created = parse_created_date(document.get("created") or summary.get("created"))
-                    content = document.get("content") or ""
+                    type_value = type_value or self.get_document_type_name(document)
 
-                    author_name = self.get_paperless_field(
-                        document,
-                        ["document_author", "Document Author", "author", "correspondent"],
-                    )
-                    if isinstance(author_name, dict):
-                        author_name = author_name.get("name") or author_name.get("title")
-                    if author_name is not None:
-                        author_name = str(author_name).strip() or None
-
-                    type_value = self.get_paperless_field(
-                        document,
-                        ["document_type", "Document Type", "type"],
-                    )
-                    if isinstance(type_value, dict):
-                        type_value = type_value.get("name") or type_value.get("title")
-                    elif str(type_value or "").strip().isdigit():
-                        type_value = self.get_document_type_name(
-                            {"document_type": int(type_value)}
-                        )
-                    else:
-                        type_value = type_value or self.get_document_type_name(document)
-
-                    doc_type = map_document_type(type_value)
-                    pdf_content = self.download_pdf(document_id)
-                    filename = self.safe_filename(document, title)
-                    file_id = self.upload_file(filename, pdf_content, title)
-
-                    payload = {
-                        "title": title,
-                        "doc_type": doc_type,
-                        "confidentiality": "internal",
-                        "status": "final",
-                        "version_no": 1,
-                        "is_current": True,
-                        "document_date": created,
-                        "document_author": author_name,
-                        "extracted_text": str(content or ""),
-                        "file": file_id,
-                        "measure": None,
-                        "session": None,
-                        "committee": None,
-                        "barangay_submission": None,
-                        "ngo_application": None,
-                    }
-
-                    created_document = self.create_document(payload)
-                    directus_id = (
-                        created_document["id"]
-                        if isinstance(created_document, dict) and created_document.get("id")
-                        else created_document
-                    )
-                    record = {
+                doc_type = map_document_type(type_value)
+                signature = (
+                    " ".join(normalize(title)),
+                    doc_type,
+                    created or "",
+                )
+                existing = directus_by_paperless_id.get(document_id)
+                if existing is None:
+                    existing = directus_by_signature.get(signature)
+                if existing:
+                    skipped += 1
+                    self.state["processed"][document_id] = {
                         "paperless_id": int(document_id),
-                        "directus_id": directus_id,
-                        "title": title,
-                        "document_type": doc_type,
-                        "document_date": created,
-                        "completed": False,
+                        "directus_id": existing["id"],
+                        "completed": True,
+                        "skipped": True,
+                        "reason": "already exists in Directus",
                         "error": None,
                     }
-                    self.state["processed"][document_id] = record
                     self.save_state()
+                    self.print_progress(index, total, successes, skipped, failures)
+                    continue
 
-                if self.remove_tag:
-                    tags = document.get("tags") or []
-                    self.remove_paperless_tag(document_id, tags)
+                pdf_content = self.download_pdf(document_id)
+                checksum = hashlib.sha256(pdf_content).hexdigest()
+                filename = self.safe_filename(document, title)
+                file_id = self.upload_file(filename, pdf_content, title)
 
-                record["completed"] = True
-                record["error"] = None
+                payload = {
+                    "paperless_id": int(document_id),
+                    "paperless_checksum": checksum,
+                    "title": title,
+                    "doc_type": doc_type,
+                    "document_date": created,
+                    "document_author": author_name,
+                    "extracted_text": str(content),
+                    "file": file_id,
+                    "confidentiality": "internal",
+                    "status": "final",
+                    "version_no": 1,
+                    "is_current": True,
+                    "measure": None,
+                    "session": None,
+                    "committee": None,
+                    "barangay_submission": None,
+                    "ngo_application": None,
+                }
+                created_document = self.create_document(payload)
+                directus_id = (
+                    created_document["id"]
+                    if isinstance(created_document, dict) and created_document.get("id")
+                    else created_document
+                )
+
+                record = {
+                    "paperless_id": int(document_id),
+                    "directus_id": directus_id,
+                    "title": title,
+                    "document_type": doc_type,
+                    "document_date": created,
+                    "completed": True,
+                    "skipped": False,
+                    "error": None,
+                }
                 self.state["processed"][document_id] = record
                 successes += 1
                 self.state["success"] = successes
                 self.save_state()
+                directus_item = {
+                    "id": directus_id,
+                    "paperless_id": int(document_id),
+                    "title": title,
+                    "doc_type": doc_type,
+                    "document_date": created,
+                }
+                directus_by_paperless_id[document_id] = directus_item
+                directus_by_signature[signature] = directus_item
 
             except requests.RequestException as exc:
                 failures += 1
@@ -468,24 +492,24 @@ class Importer:
                 print()
                 print(f"FAILED Paperless {document_id}: {exc}")
 
-            self.print_progress(index, total, successes, failures)
+            self.print_progress(index, total, successes, skipped, failures)
 
+        self.state["success"] = successes
+        self.state["failed"] = failures
+        self.save_state()
         print()
-        print(f"Finished. Successes: {successes}; failures: {failures}")
+        print(f"Finished. Imported: {successes}; skipped: {skipped}; failures: {failures}")
         print(f"State saved at: {self.state_path}")
 
 
 def build_parser():
     parser = argparse.ArgumentParser(
-        description="Import tagged Paperless-ngx documents into Directus lt_documents."
+        description="Import Paperless-ngx documents missing from Directus."
     )
     parser.add_argument("--paperless-url")
     parser.add_argument("--paperless-token", default=os.environ.get("PAPERLESS_API_TOKEN"))
-    parser.add_argument("--tag-id", type=int, default=452)
     parser.add_argument("--directus-url")
     parser.add_argument("--directus-token", default=os.environ.get("DIRECTUS_TOKEN"))
-    parser.add_argument("--remove-tag", action=argparse.BooleanOptionalAction,
-                        default=env_bool("REMOVE_TAG_ON_SUCCESS", True))
     parser.add_argument("--state", default=os.environ.get("IMPORT_STATE_FILE", "scripts/.paperless-import-state.json"))
     parser.add_argument("--page-size", type=int, default=int(os.environ.get("PAPERLESS_PAGE_SIZE", "100") or "100"))
     parser.add_argument("--dry-run", action="store_true")
@@ -504,17 +528,11 @@ def main():
     args.paperless_token = args.paperless_token or os.environ.get("PAPERLESS_API_TOKEN")
     args.directus_token = args.directus_token or os.environ.get("DIRECTUS_TOKEN")
     args.directus_url = args.directus_url or os.environ.get("DIRECTUS_URL", "http://localhost:8058")
-    if args.tag_id == 452:
-        args.tag_id = int(os.environ.get("PAPERLESS_TAG_ID", "452") or "452")
-    if "REMOVE_TAG_ON_SUCCESS" in os.environ:
-        args.remove_tag = env_bool("REMOVE_TAG_ON_SUCCESS", args.remove_tag)
 
     if not args.paperless_token:
         parser.error("PAPERLESS_API_TOKEN or --paperless-token is required")
     if not args.directus_token:
         parser.error("DIRECTUS_TOKEN or --directus-token is required")
-    if args.tag_id <= 0:
-        parser.error("PAPERLESS_TAG_ID or --tag-id is required")
 
     importer = Importer(args)
     try:

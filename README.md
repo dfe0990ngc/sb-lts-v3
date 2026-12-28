@@ -54,23 +54,24 @@ Set `VITE_USE_MOCK=false` and `VITE_DIRECTUS_URL=...` in `.env` when connecting 
 
 ## Paperless-ngx Document Import
 
-The importer in `scripts/import_paperless_documents.py` copies documents tagged for import from Paperless-ngx into the internal `lt_documents` collection.
+The importer in `scripts/import_paperless_documents.py` imports all Paperless-ngx documents into `lt_documents` when a matching record is not already present. It does not filter by tag, update existing records, or delete any Directus records, so documents uploaded directly to Directus are retained. Run the Directus schema migration first to add the Paperless tracking fields.
 
 ```bash
 python -m pip install -r scripts/requirements-import.txt
 cp .env.example .env
 # Set PAPERLESS_API_TOKEN and DIRECTUS_TOKEN in .env
+DIRECTUS_URL=http://localhost:8058 DIRECTUS_TOKEN=... node directus/schema.mjs
 python scripts/import_paperless_documents.py --dry-run
 python scripts/import_paperless_documents.py
 ```
 
-The default `.env` settings process `PAPERLESS_TAG_ID=452` and remove that tag after a successful import. The script maps:
+The script maps:
 
 - `created` to `document_date`
 - `content` to `extracted_text`
 - the downloaded PDF to `file`
-- `document_author` to a matching `lt_members.full_name`
+- Paperless author metadata to `document_author`
 - `title` to `title`
-- Committee Report, Ordinance, and Resolution values to `committee_report`, `signed_ordinance`, and `signed_resolution`
+- Ordinance and Resolution document types to `signed_ordinance` and `signed_resolution`; unrecognized types are imported as `other`
 
-Progress is displayed during import. Re-running the same command resumes interrupted imports using `scripts/.paperless-import-state.json`.
+Progress is displayed during import. The state file at `scripts/.paperless-import-state.json` retains Paperless-to-Directus IDs across runs.
